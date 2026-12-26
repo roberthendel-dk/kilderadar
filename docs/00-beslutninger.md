@@ -1,0 +1,64 @@
+# Beslutninger
+
+Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. december 2026.
+
+## Kontrollerede forudsætninger
+
+| Emne | Fund | Kilde | Sikkerhed |
+|---|---|---|---|
+| Workers Free | 100.000 forespørgsler pr. dag, 10 ms CPU pr. kald (også Cron), 50 udgående kald pr. kørsel, 5 Cron Triggers pr. konto | developers.cloudflare.com/workers/platform/limits | Officiel |
+| Statiske filer | Gratis og uden loft over antal forespørgsler | developers.cloudflare.com/workers/platform/pricing | Officiel |
+| D1 Free | 5 mio. læste og 100.000 skrevne rækker pr. dag, 500 MB pr. database, 10 databaser, 7 dages Time Travel, 100 parametre pr. forespørgsel | developers.cloudflare.com/d1/platform (pricing og limits) | Officiel |
+| Over grænsen på D1 | Forespørgsler fejler til kl. 00.00 UTC. De udløser ikke betaling | Samme | Officiel |
+| Workers Builds | 3.000 byggeminutter pr. måned, én samtidig bygning | developers.cloudflare.com/workers/ci-cd/builds | Officiel |
+| Bluesky, login | 30 nye logins pr. 5 minutter og 300 pr. dag pr. konto | docs.bsky.app, rate limits | Officiel |
+| Bluesky, kald | 3.000 pr. 5 minutter pr. IP på kontoens server. AppView har ingen offentliggjorte tal | Samme | Officiel |
+| Bluesky, søgning uden login | Flere kilder melder om 403. Officiel endpointside kunne ikke læses | github.com/bluesky-social/bsky-docs/issues/332 | **Skal afprøves i fase 3** |
+| Bluesky, vilkår | Ingen særskilte regler om automatisk adgang fundet i brugervilkårene | bsky.social/about/support/tos | Officiel, men fuld gennemlæsning udestår |
+| Reddit | Ingen nye API-ansøgninger efter 31. oktober 2026. Resten lukker i marts 2027 | TechRepublic m.fl. | Sekundære, enslydende kilder |
+
+## Beslutninger
+
+- **B-01 Kun Bluesky scannes automatisk.** YouTube er fravalgt af brugeren. Reddit er ikke muligt. Begge kan bruges manuelt.
+- **B-02 Den manuelle runde er platformuafhængig.** Platforme og kildetyper er rækker i databasen.
+- **B-03 Ingen regulære udtryk pr. søgeord i scanningen.** En lokal måling (Node 22, 3 svar med 25 opslag, 60 regler) gav 33–45 ms ved første kørsel med regulære udtryk mod 5–6 ms med normalisering og ordopslag. Grænsen er 10 ms. Tallene er en indikation og ikke målt på Cloudflare.
+- **B-04 Én Cron Trigger hvert minut** med højst 3 søgninger og 1 opdateringskald.
+- **B-05 Scanningsinterval beregnes og vises ærligt.** Op til 45 forskellige søgeord giver 15 minutter. 60 ord giver 20 minutter.
+- **B-06 Adgangsnøgle på 128 bit** i stedet for adgangskode. Kun hash af nøglen gemmes.
+- **B-07 Scoren beregnes i Workeren ved registrering.** Ved ændrede vægte genberegnes den i små portioner via køen.
+- **B-08 Hentet indhold og eget arbejde ligger i hver sin tabel,** så et slettet opslag kan tømmes, uden at noter forsvinder.
+- **B-09 Notifikationer sendes uden indhold.** Appens service worker henter selv teksten bagefter. Det sparer kryptering på serveren, og teksten passerer ikke Apples eller Googles push-tjeneste.
+- **B-10 Demodata ligger i browseren** og har ingen vej til databasen.
+- **B-11 Et besøg er slut efter 30 minutter uden aktivitet.** "Nye fund" tæller fra seneste afsluttede besøg.
+- **B-12 Manuelt gemte fund uden tekst får ingen score.** De vises med "Ikke vurderet".
+- **B-13 Radaren er scorens symbol.** Tre buer viser sted, signalord og aktivitet. Tallet og forklaringen står altid ved siden af.
+- **B-14 Skitsen er én klikbar fil** med alle seks skærme, så den kan prøves på telefon og computer.
+- **B-15 Personliste, som brugeren selv styrer.** Under Indstillinger ligger *Personer* med navn, andre navneformer, rolle, parti, kommune og profiler på alle platforme. Personer kan tilføjes enkeltvis, indsættes som liste, slås fra og slettes. Listen er tom fra start.
+  - **Navnet** bruges som søgeord og match i scoren. Som standard kræves det fulde navn. Almindelige navne kan markeres som flertydige og kræver så et støtteord, fx "byråd" eller kommunens navn.
+  - **Bluesky-profiler** kan følges automatisk. Brugeren vælger alle opslag eller kun dem, der matcher en søgeprofil.
+  - **Profiler på andre platforme** kan med ét klik lægges på den manuelle runde. Intet hentes automatisk.
+  - Listen er til personer med en offentlig rolle. Det står i brugerfladen.
+- **B-16 Kun Næstved og Faxe fra start.**
+
+## Konflikter i kravene, og hvordan de er løst
+
+| Krav | Problem | Løsning |
+|---|---|---|
+| "Ulæst" som status og "Gemt" som kort (§5, §14) | Bogmærke og status blandes | Bogmærke er sit eget felt |
+| Alle otte handlinger på hvert kort (§6) | Kortene bliver tunge | Fire vises. Resten ligger i menuen og sidepanelet |
+| Søgeinterval pr. profil (§10) | Ens ord søges kun én gang | Korteste ønskede interval vinder |
+| Omtale på flere platforme (§12, §13) | Kun én automatisk platform | Bluesky sammenholdes med egne, manuelt tilføjede fund |
+| Højrekolonnen (§8) på mobil | Skubber feedet ned | Kun runden vises. Resten ligger under Mere |
+
+## Risici
+
+1. **Få fund.** Dansk lokalstof på Bluesky kan være sparsomt. Mål antallet af brugbare fund i de første 14 dage efter fase 3, før fase 4 bygges.
+2. **CPU-grænsen.** Skal måles på Cloudflare tidligt i fase 3. Reserveplan: færre søgninger pr. minut.
+3. **Fælles konto.** Andre Workers på kontoen bruger af samme daglige grænser. Appen kan kun se sit eget forbrug.
+4. **Migreringer ved udgivelse.** Build-tokenet skal have ret til at redigere D1. Afprøves i fase 1.
+
+## Afklaret med brugeren
+
+- Skitserne er godkendt 26. december 2026.
+- Der startes med Næstved og Faxe. Flere kommuner kan tilføjes i appen senere.
+- Brugeren vil selv kunne tilføje politikere og deres profiler, se B-15.
