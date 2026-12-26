@@ -21,7 +21,8 @@ I forhold til fase 0 er tilføjet `skemaversion`, `fund.afsender_url`, `soegetek
 Fase 3 (migrering 3) tilføjer:
 
 - `soegeprofiler.er_sted` og `steder_fra`: om profilen er et sted, og hvilke steder et emne er bundet til
-- `scanningskoe.interval_min`: hvor tit opgaven skal køre
+- `scanningskoe.interval_min`: bruges ikke længere. Tidspunktet er fælles og ligger i indstillingen `scan_plan`
+- `scanningskoe.til`, `top` og `sider` (migrering 5): hvor langt en opdelt søgning er nået
 - `fund.link_titel`, `link_url` og `mangler`
 - `fund_person`: hvilke personer et fund nævner
 - seks søgeprofiler, signalord, institutioner og vægte som udgangspunkt

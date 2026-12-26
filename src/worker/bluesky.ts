@@ -94,7 +94,8 @@ export class Bluesky {
     }
   }
   private liste(l: unknown): Opslag[] { if (!Array.isArray(l)) throw new BskyFejl('format', 'Bluesky svarede i et nyt format.'); return l.map(laesOpslag).filter((x): x is Opslag => !!x) }
-  async soeg(ord: string, siden: string) { return this.liste((await this.get('app.bsky.feed.searchPosts', { q: ord.includes(' ') || ord.includes('-') ? `"${ord.replaceAll('"', '')}"` : ord, sort: 'latest', since: siden, limit: '25' })).posts) }
+  /** Nyeste først. fuld betyder, at der kan ligge flere længere tilbage */
+  async soeg(ord: string, siden: string, til?: string | null): Promise<{ l: Opslag[]; fuld: boolean }> { const { posts } = (await this.get('app.bsky.feed.searchPosts', { q: ord.includes(' ') || ord.includes('-') ? `"${ord.replaceAll('"', '')}"` : ord, sort: 'latest', since: siden, until: til ?? undefined, limit: '25' })); return { l: this.liste(posts), fuld: posts.length >= 25 } }
   async konto(did: string) {
     const j = await this.get('app.bsky.feed.getAuthorFeed', { actor: did, filter: 'posts_no_replies', limit: '20' })
     if (!Array.isArray(j.feed)) throw new BskyFejl('format', 'Bluesky svarede i et nyt format.')

@@ -47,7 +47,7 @@ export interface ProfilInd {
   erSted: boolean
   /** Fundet skal også nævne et sted fra en af disse profiler */
   stederFra: number[]
-  sprog: 'da' | 'alle'; interval: number; ord: Ord[]
+  sprog: 'da' | 'alle'; ord: Ord[]
 }
 export interface ProfilFuld extends ProfilInd { id: number }
 export interface Vaegte { sted: number; signal: number; person: number; aktivitet: number; ord: number; alder: number }
@@ -55,9 +55,11 @@ export interface Personregel { id: number; navn: string; navneformer: string[]; 
 export interface Regelsaet { profiler: ProfilFuld[]; personer: Personregel[]; signal: Ord[]; institution: Ord[]; vaegte: Vaegte; normalSvar: number | null }
 export interface Relevans { vaegte: Vaegte; signal: Ord[]; institution: Ord[] }
 export interface Logpost { id: number; tid: string; resultat: string; soegninger: number; nye: number; fejl: string | null }
+/** Hvornår der søges automatisk. Scan nu virker altid */
+export type Scanplan = 'dag' | 'time' | 'aldrig'
 export interface Integration {
   satOp: boolean; paaPause: boolean; konto: string | null; fejl: string | null; venterTil: string | null; seneste: string | null
-  opgaver: number; rundetid: number; igang: number; forbrug: { navn: string; antal: number; graense: number | null }[]; log: Logpost[]
+  opgaver: number; plan: Scanplan; rundetid: number; igang: number; forbrug: { navn: string; antal: number; graense: number | null }[]; log: Logpost[]
   ignorerede: { id: number; navn: string }[]; oprydning: { irrelevant: number; laest: number }
 }
 export interface Proeve { id: number; titel: string; tekst: string; tid: string | null; sprog: string[] | null; manuel: boolean }

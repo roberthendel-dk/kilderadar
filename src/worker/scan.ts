@@ -1,7 +1,8 @@
-import type { Grund, Ord, Personregel, ProfilFuld, Regelsaet, Trin, Vaegte } from '../faelles/typer'
+import type { Grund, Ord, Personregel, ProfilFuld, Regelsaet, Scanplan, Trin, Vaegte } from '../faelles/typer'
 import { goerKlar, PR_MINUT, soegeplan, vurder, type Klar } from '../faelles/regler'
 import { STANDARDVAEGTE } from '../faelles/standard'
 import { normaliser } from '../faelles/tekst'
+import { naesteKl6 } from '../faelles/tid'
 import { Bluesky, BskyFejl, erSatOp, type BskyEnv, type Hent, type Opslag } from './bluesky'
 import { andel, hentForbrug, type Forbrug } from './taeldb'
 
@@ -21,7 +22,7 @@ export async function hentRegler(db: D1Database): Promise<Regelsaet> {
   const vaegte = { ...STANDARDVAEGTE } as Vaegte
   for (const x of s.results) if (x.kategori === 'vaegt' && x.ord in vaegte) vaegte[x.ord as keyof Vaegte] = x.vaegt
   return {
-    profiler: p.results.map((x): ProfilFuld => ({ id: x.id, navn: x.navn, beskrivelse: x.beskrivelse, farve: x.farve, aktiv: !!x.aktiv, erSted: !!x.er_sted, stederFra: JSON.parse(x.steder_fra), sprog: x.sprog === 'da' ? 'da' : 'alle', interval: x.interval_min, ord: o.results.filter(y => y.profil_id === x.id).map(ordFra) })),
+    profiler: p.results.map((x): ProfilFuld => ({ id: x.id, navn: x.navn, beskrivelse: x.beskrivelse, farve: x.farve, aktiv: !!x.aktiv, erSted: !!x.er_sted, stederFra: JSON.parse(x.steder_fra), sprog: x.sprog === 'da' ? 'da' : 'alle', ord: o.results.filter(y => y.profil_id === x.id).map(ordFra) })),
     personer: pe.results.map((x): Personregel => ({ id: x.id, navn: x.navn, navneformer: x.navneformer ? JSON.parse(x.navneformer) : [], flertydigt: !!x.flertydigt, aktiv: !!x.aktiv, kommune: x.kommune, parti: x.parti })),
     signal: s.results.filter(x => x.kategori === 'signal').map(ordFra), institution: s.results.filter(x => x.kategori === 'institution').map(ordFra), vaegte, normalSvar: n.results[0] ? Number(n.results[0].vaerdi) : null,
   }
@@ -42,12 +43,15 @@ export async function regelaendring(db: D1Database, omregn = true) {
   ])
   await synkroniserKoe(db)
 }
+export const laesPlan = (v?: string): Scanplan => (v === 'time' || v === 'aldrig' ? v : 'dag')
+/** Hvornår en færdig søgning skal gentages automatisk */
+export const naesteGang = (p: Scanplan, nu: number) => (p === 'time' ? iso(nu + TIME) : p === 'dag' ? iso(naesteKl6(nu)) : '9999-12-31T00:00:00.000Z')
 export async function synkroniserKoe(db: D1Database) {
-  const [r, k] = await Promise.all([hentRegler(db), db.prepare(`SELECT ekstern_id FROM overvaagede_konti WHERE tilstand='foelg'`).all<{ ekstern_id: string }>()])
-  const plan = JSON.stringify([...soegeplan(r).map(o => ['ord', o.ord.toLowerCase(), o.minutter]), ...k.results.map(x => ['konto', x.ekstern_id, 60]), ['ryd', 'time', 60]])
+  const [r, v, k] = await Promise.all([hentRegler(db), hentValg(db, ['scan_plan']), db.prepare(`SELECT ekstern_id FROM overvaagede_konti WHERE tilstand='foelg'`).all<{ ekstern_id: string }>()])
+  const plan = JSON.stringify([...soegeplan(r).map(o => ['ord', o.toLowerCase()]), ...k.results.map(x => ['konto', x.ekstern_id]), ['ryd', 'time']]), nu = Date.now()
   await db.batch([
     db.prepare(`DELETE FROM scanningskoe WHERE opgave IN('ord','konto') AND opgave||':'||noegle NOT IN(SELECT value->>0||':'||(value->>1) FROM json_each(?))`).bind(plan),
-    db.prepare(`INSERT INTO scanningskoe(opgave,noegle,naeste,interval_min) SELECT value->>0,value->>1,?2,value->>2 FROM json_each(?1) WHERE true ON CONFLICT DO UPDATE SET interval_min=excluded.interval_min WHERE interval_min<>excluded.interval_min`).bind(plan, iso(Date.now())),
+    db.prepare(`INSERT INTO scanningskoe(opgave,noegle,naeste) SELECT value->>0,value->>1,CASE value->>0 WHEN 'ryd' THEN ?2 ELSE ?3 END FROM json_each(?1) WHERE true ON CONFLICT DO NOTHING`).bind(plan, iso(nu), naesteGang(laesPlan(v.scan_plan), nu)),
   ])
 }
 
@@ -150,11 +154,13 @@ export function sletFund(db: D1Database, ider: number[]): D1PreparedStatement[] 
   ]
 }
 
-interface Opgave { id: number; opgave: string; noegle: string; interval_min: number; forsoeg: number; seneste_id: string | null }
-const tag = async (db: D1Database, typer: string, antal: number, nu: number) => (await db.prepare(`UPDATE scanningskoe SET laast_til=?2,forsoeg=forsoeg+1 WHERE id IN(SELECT id FROM scanningskoe WHERE opgave IN(${typer}) AND naeste<=?1 AND (laast_til IS NULL OR laast_til<?1) ORDER BY naeste,id LIMIT ${antal}) RETURNING id,opgave,noegle,interval_min,forsoeg,seneste_id`).bind(iso(nu), iso(nu + 2 * 6e4)).all<Opgave>()).results
+interface Opgave { id: number; opgave: string; noegle: string; forsoeg: number; seneste_id: string | null; til: string | null; top: string | null; sider: number }
+const tag = async (db: D1Database, typer: string, antal: number, nu: number) => (await db.prepare(`UPDATE scanningskoe SET laast_til=?2,forsoeg=forsoeg+1 WHERE id IN(SELECT id FROM scanningskoe WHERE opgave IN(${typer}) AND naeste<=?1 AND (laast_til IS NULL OR laast_til<?1) ORDER BY naeste,id LIMIT ${antal}) RETURNING id,opgave,noegle,forsoeg,seneste_id,til,top,sider`).bind(iso(nu), iso(nu + 2 * 6e4)).all<Opgave>()).results
 const VENT = [1, 5, 15]
 /** Så mange opslag vurderes højst pr. trin. Resten tages i det næste, så CPU-tiden holder sig under 10 ms */
 const MAKS_OPSLAG = 30
+/** Bremse mod et ord, der rammer alt. Rækker til omkring 500 opslag pr. ord pr. runde */
+const MAKS_SIDER = 20
 
 /**
  * Ét lille trin. Køres af Cron hvert minut og af "Scan nu".
@@ -162,7 +168,7 @@ const MAKS_OPSLAG = 30
  */
 export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date.now(), hent, manuel = false }: { nu?: number; hent?: Hent; manuel?: boolean } = {}): Promise<Trin> {
   const satOp = erSatOp(env)
-  const v = await hentValg(db, ['regelversion', 'bluesky_pause', 'bluesky_venter', 'bluesky_fejl', 'koe_klar'])
+  const v = await hentValg(db, ['regelversion', 'bluesky_pause', 'bluesky_venter', 'bluesky_fejl', 'koe_klar', 'scan_plan']), plan = laesPlan(v.scan_plan)
   if (!v.koe_klar) await db.batch([saet(db, 'koe_klar', '1')]).then(() => synkroniserKoe(db))
   if (!manuel) {
     if ((await tag(db, `'ryd'`, 1, nu)).length) { await ryd(db, nu); await db.prepare(`UPDATE scanningskoe SET naeste=?,laast_til=NULL,forsoeg=0 WHERE opgave='ryd'`).bind(iso(nu + TIME)).run(); return { tilbage: 0, nye: 0, fejl: null } }
@@ -181,12 +187,15 @@ export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date
   const svar = await Promise.all(opg.map(async o => {
     // Lidt overlap, fordi Bluesky kan være et øjeblik om at registrere et opslag
     const siden = iso(Math.max(nu - 3 * DAG, o.seneste_id ? Date.parse(o.seneste_id) - 15 * 6e4 : 0))
-    try { return { o, l: (o.opgave === 'ord' ? await b.soeg(o.noegle, siden) : await b.konto(o.noegle)).filter(x => x.tid >= siden), e: null } }
-    catch (e) { if (!(e instanceof BskyFejl)) throw e; return { o, l: [] as Opslag[], e } }
+    try {
+      const { l, fuld } = o.opgave === 'ord' ? await b.soeg(o.noegle, siden, o.til) : { l: await b.konto(o.noegle), fuld: false }
+      return { o, l: l.filter(x => x.tid >= siden && (!o.til || x.tid < o.til)), fuld, e: null }
+    } catch (e) { if (!(e instanceof BskyFejl)) throw e; return { o, l: [] as Opslag[], fuld: false, e } }
   }))
-  const alleTider = svar.flatMap(s => s.l.map(x => x.tid)).sort(), loft = alleTider.length > MAKS_OPSLAG ? alleTider[MAKS_OPSLAG - 1] : null
-  const flere = new Set(loft ? svar.filter(s => s.l.some(x => x.tid > loft)).map(s => s.o.id) : [])
-  if (loft) for (const s of svar) s.l = s.l.filter(x => x.tid <= loft)
+  // Nyeste først. Det, der ikke er plads til i dette trin, hentes igen i det næste
+  const tider = svar.flatMap(s => s.l.map(x => x.tid)).sort().reverse(), loft = tider[MAKS_OPSLAG - 1] ?? ''
+  const flere = new Set(svar.filter(s => s.o.sider < MAKS_SIDER && s.l.length && (s.fuld || s.l.some(x => x.tid < loft))).map(s => s.o.id))
+  for (const s of svar) s.l = s.l.filter(x => x.tid >= loft)
   const fejl = svar.map(s => s.e).find(Boolean) ?? null, unikke = new Map(svar.flatMap(s => s.l.map(x => [x.uri, x] as const)))
   let nye = 0
   const st: D1PreparedStatement[] = [], t = iso(nu)
@@ -210,7 +219,14 @@ export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date
   }
   for (const { o, l, e } of svar) {
     if (e) st.push(db.prepare('UPDATE scanningskoe SET laast_til=NULL,naeste=? WHERE id=?').bind(e.kode === 'graense' ? e.venterTil! : iso(nu + VENT[Math.min(o.forsoeg, VENT.length) - 1] * 6e4), o.id))
-    else { const ny = l.reduce((m, x) => (x.tid > m ? x.tid : m), o.seneste_id ?? ''); st.push(db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=?,seneste_id=? WHERE id=?').bind(iso(flere.has(o.id) ? nu : nu + o.interval_min * 6e4), flere.has(o.id) ? iso(Date.parse(loft!) + 15 * 6e4 + 1) : ny || null, o.id)) }
+    else {
+      // Blev en opdelt søgning først færdig længe efter, tages det nyeste med det samme
+      const top = l.reduce((m, x) => (x.tid > m ? x.tid : m), o.top ?? ''), bund = l.reduce((m, x) => (x.tid < m ? x.tid : m), o.til ?? '9999')
+      st.push(flere.has(o.id)
+        // Et millisekund ekstra, så to opslag fra samme øjeblik begge kommer med
+        ? db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=?,til=?,top=?,sider=sider+1 WHERE id=?').bind(t, bund === '9999' ? null : l.length ? iso(Date.parse(bund) + 1) : bund, top || null, o.id)
+        : db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=?,til=NULL,top=NULL,sider=0,seneste_id=? WHERE id=?').bind(o.top && o.top < iso(nu - 2 * TIME) ? t : naesteGang(plan, nu), [top, o.seneste_id ?? ''].sort()[1] || null, o.id))
+    }
   }
   if (opg.length && svar.some(s => !s.e)) st.push(saet(db, 'seneste_scanning', t))
   if (fejl?.kode === 'graense') st.push(saet(db, 'bluesky_venter', fejl.venterTil!))

@@ -87,6 +87,12 @@ export const MIGRERINGER: string[][] = [[
   // Version 0.3.1: højst én søgning i timen pr. ord
   `UPDATE soegeprofiler SET interval_min=60 WHERE interval_min<60`,
   `UPDATE scanningskoe SET interval_min=60 WHERE opgave='ord' AND interval_min<60`,
+], [
+  // Version 0.3.2: fast tidspunkt for hele scanningen. interval_min bruges ikke længere.
+  // En søgning med mange svar tages i flere bidder, nyeste først: til = hvor den er nået til, top = det nyeste opslag i runden
+  `ALTER TABLE scanningskoe ADD COLUMN til TEXT`,
+  `ALTER TABLE scanningskoe ADD COLUMN top TEXT`,
+  `ALTER TABLE scanningskoe ADD COLUMN sider INTEGER NOT NULL DEFAULT 0`,
 ]]
 
 let klar: Promise<void> | null = null

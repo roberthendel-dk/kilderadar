@@ -38,7 +38,7 @@ export interface Lager {
   /** Vurderer en håndfuld fund på ny. Returnerer, hvor mange der mangler */
   omregn(): Promise<number>
   integration(): Promise<Integration>
-  gemIntegration(i: { paaPause?: boolean; oprydning?: Partial<Integration['oprydning']> }): Promise<void>
+  gemIntegration(i: { paaPause?: boolean; plan?: Integration['plan']; oprydning?: Partial<Integration['oprydning']> }): Promise<void>
   testBluesky(): Promise<{ konto: string; antal: number }>
   startScan(): Promise<{ antal: number }>
   scanTrin(): Promise<Trin>

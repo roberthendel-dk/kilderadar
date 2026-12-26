@@ -35,4 +35,10 @@ export function dagStart(iso: string): string {
   for (const t of [2, 1, 0]) if (dag(new Date(nat - t * 36e5)) === iso) return new Date(nat - t * 36e5).toISOString()
   return new Date(nat).toISOString()
 }
+/** Næste gang klokken er seks om morgenen i Danmark, også på dage med skift til sommertid */
+export function naesteKl6(nu: number): number {
+  const kl6 = (iso: string) => { const n = Date.parse(iso + 'T06:00:00Z'); return klF.format(n - 72e5).startsWith('06') ? n - 72e5 : n - 36e5 }
+  const i = dag(new Date(nu)), t = kl6(i)
+  return t > nu ? t : kl6(plusDage(i, 1))
+}
 export const dageMellem = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5)

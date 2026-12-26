@@ -1,5 +1,9 @@
 # Testrapport
 
+## Version 0.3.2, 26. december 2026
+
+Automatisk søgning hver dag kl. 6, valg af tidspunkt og bladring tilbage ved mange opslag (B-38 og B-39). 138 automatiske tests er bestået, herunder skift til sommer- og vintertid og 140 opslag på ét ord. Bladringen er kun prøvet mod en efterligning af Bluesky.
+
 ## Version 0.3.1, 26. december 2026
 
 Højst én automatisk søgning i timen pr. ord (B-38). 132 automatiske tests og browsertesten for fase 3 er bestået. Brugeren har bekræftet login og en prøvesøgning på det rigtige Bluesky (test 20, med login).

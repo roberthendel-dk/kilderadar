@@ -2,7 +2,7 @@
 
 Personligt researchværktøj til lokaljournalistik. **Version 0.3: fase 3 af 6.**
 
-Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Appen scanner selv Bluesky hele døgnet, også når computeren er slukket.
+Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Appen søger selv på Bluesky hver morgen, også når computeren er slukket.
 
 ## Den manuelle runde
 
@@ -27,7 +27,7 @@ Under **Personer** kan du indsætte byrådet på én gang: `Navn; parti; kommune
 
 Skriv aldrig koden i en chat, en mail eller her på GitHub. Brug ikke din almindelige adgangskode. Appen afviser den.
 
-**Hvor tit:** Hvert ord søges automatisk højst én gang i timen. Du kan vælge sjældnere under **Ret profil**. Vil du ikke vente, så tryk **Scan nu**. Den kan bruges hvert 5. minut.
+**Hvornår:** Appen søger automatisk hver dag kl. 6. Vil du ikke vente, så tryk **Scan nu**. Den kan bruges hvert 5. minut. Under **Integrationer** kan du skifte til hver time eller helt slå den automatiske søgning fra og nøjes med **Scan nu**.
 
 **Ret, hvad der bliver fundet:** Klik på en søgeprofil i menuen, og vælg **Ret profil**. **Prøv profilen** viser, hvad ændringen gør ved de fund, du allerede har. Under et fund kan du vælge **Vis færre af den slags**. Under **Relevans** bestemmer du, hvad der trækker et fund op.
 

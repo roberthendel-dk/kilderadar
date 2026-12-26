@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { laesLink } from '../src/faelles/link'
 import { fremhaev, normaliser, titel } from '../src/faelles/tekst'
-import { hilsen, plusDage, visDato, visTid } from '../src/faelles/tid'
+import { hilsen, naesteKl6, plusDage, visDato, visTid } from '../src/faelles/tid'
 
 describe('tekst', () => {
   it('sidestiller skrivemåder', () => {
@@ -54,6 +54,10 @@ describe('tid', () => {
     expect(visTid('2026-12-26T06:31:00Z', new Date('2026-12-26T10:00:00Z'))).toBe('i dag 07.31')
     // Kl. 23.30 UTC er næste dag i Danmark
     expect(visTid('2026-12-25T23:30:00Z', new Date('2026-12-26T10:00:00Z'))).toBe('i dag 00.30')
+  })
+  it('finder næste kl. 6, også når uret stilles', () => {
+    const n = (t: string) => new Date(naesteKl6(Date.parse(t))).toISOString().slice(0, 16)
+    expect([n('2026-12-26T04:59:00Z'), n('2026-12-26T05:00:00Z'), n('2026-07-01T10:00:00Z'), n('2027-03-27T12:00:00Z'), n('2027-10-30T12:00:00Z')]).toEqual(['2026-12-26T05:00', '2026-12-27T05:00', '2026-07-02T04:00', '2027-03-28T04:00', '2027-10-31T05:00'])
   })
   it('regner rigtigt hen over skift til sommertid', () => {
     expect(plusDage('2027-03-28', 1)).toBe('2027-03-29')

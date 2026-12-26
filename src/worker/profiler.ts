@@ -1,9 +1,9 @@
 import { Brugerfejl, type Integration, type Ord, type ProfilInd, type ProfilFuld, type Proeve, type Relevans, type Vaegte } from '../faelles/typer'
-import { INTERVALLER, laesOrd, MINDST_MINUTTER, rundetid, soegeplan } from '../faelles/regler'
+import { laesOrd, rundetid, soegeplan } from '../faelles/regler'
 import { titel } from '../faelles/tekst'
 import { STANDARDINSTITUTION, STANDARDSIGNAL, STANDARDVAEGTE } from '../faelles/standard'
 import { Bluesky, BskyFejl, erSatOp, type BskyEnv, type Hent } from './bluesky'
-import { hentRegler, hentValg, regelaendring, saet } from './scan'
+import { hentRegler, hentValg, regelaendring, saet, laesPlan, naesteGang } from './scan'
 import { GRAENSER, hentForbrug, type Forbrug } from './taeldb'
 
 const kort = (s: unknown, n: number) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, n) : null)
@@ -31,9 +31,9 @@ export async function gemProfil(db: D1Database, id: number | null, p: ProfilInd)
   const andre = await hentProfiler(db), steder = p.erSted ? [] : (Array.isArray(p.stederFra) ? p.stederFra : []).filter(s => s !== id && andre.some(a => a.id === s && a.erSted))
   const brugt = id && !p.erSted ? andre.find(a => a.stederFra.includes(id!)) : null
   if (brugt) throw new Brugerfejl(`Profilen bruges som område i "${brugt.navn}" og skal derfor bestå af steder.`)
-  const v = [navn, kort(p.beskrivelse, 300), /^#[0-9a-f]{6}$/i.test(p.farve) ? p.farve : '#7353E8', p.aktiv === false ? 0 : 1, p.erSted ? 1 : 0, JSON.stringify(steder), p.sprog === 'alle' ? 'alle' : 'da', INTERVALLER.includes(p.interval) ? p.interval : MINDST_MINUTTER]
-  if (id !== null && !(await db.prepare('UPDATE soegeprofiler SET navn=?,beskrivelse=?,farve=?,aktiv=?,er_sted=?,steder_fra=?,sprog=?,interval_min=? WHERE id=?').bind(...v, id).run()).meta.changes) throw new Brugerfejl('Profilen findes ikke længere.', 'findes_ikke', 404)
-  id ??= (await db.prepare('INSERT INTO soegeprofiler(navn,beskrivelse,farve,aktiv,er_sted,steder_fra,sprog,interval_min,sortering) VALUES(?,?,?,?,?,?,?,?,(SELECT coalesce(max(sortering),0)+1 FROM soegeprofiler)) RETURNING id').bind(...v).first<number>('id'))!
+  const v = [navn, kort(p.beskrivelse, 300), /^#[0-9a-f]{6}$/i.test(p.farve) ? p.farve : '#7353E8', p.aktiv === false ? 0 : 1, p.erSted ? 1 : 0, JSON.stringify(steder), p.sprog === 'alle' ? 'alle' : 'da']
+  if (id !== null && !(await db.prepare('UPDATE soegeprofiler SET navn=?,beskrivelse=?,farve=?,aktiv=?,er_sted=?,steder_fra=?,sprog=? WHERE id=?').bind(...v, id).run()).meta.changes) throw new Brugerfejl('Profilen findes ikke længere.', 'findes_ikke', 404)
+  id ??= (await db.prepare('INSERT INTO soegeprofiler(navn,beskrivelse,farve,aktiv,er_sted,steder_fra,sprog,sortering) VALUES(?,?,?,?,?,?,?,(SELECT coalesce(max(sortering),0)+1 FROM soegeprofiler)) RETURNING id').bind(...v).first<number>('id'))!
   await db.batch([
     db.prepare('DELETE FROM noegleord WHERE profil_id=?').bind(id),
     db.prepare(`INSERT INTO noegleord(profil_id,ord,rolle,match,flertydigt,undtagelser) SELECT ?1,value->>'ord',value->>'rolle',value->>'match',CASE WHEN value->>'flertydigt' THEN 1 ELSE 0 END,value->'undtagelser' FROM json_each(?2)`).bind(id, JSON.stringify(ord)),
@@ -62,16 +62,16 @@ export async function gemRelevans(db: D1Database, r: Relevans | { nulstil: true 
 
 export async function hentIntegration(env: BskyEnv, db: D1Database): Promise<Integration> {
   const [v, f, r, [log, ign, koe]] = await Promise.all([
-    hentValg(db, ['bluesky_pause', 'bluesky_venter', 'bluesky_fejl', 'seneste_scanning', 'bluesky_session', 'ryd_irrelevant', 'ryd_laest']), hentForbrug(db), hentRegler(db),
+    hentValg(db, ['bluesky_pause', 'bluesky_venter', 'bluesky_fejl', 'seneste_scanning', 'bluesky_session', 'scan_plan', 'ryd_irrelevant', 'ryd_laest']), hentForbrug(db), hentRegler(db),
     db.batch<any>([
       db.prepare('SELECT id,start tid,resultat,soegninger,nye,fejl FROM scanningslog ORDER BY id DESC LIMIT 20'), db.prepare(`SELECT id,coalesce(navn,ekstern_id) navn FROM overvaagede_konti WHERE tilstand='ignorer' ORDER BY id DESC`),
-      db.prepare(`SELECT interval_min minutter,opgave,naeste FROM scanningskoe WHERE opgave IN('ord','konto')`),
+      db.prepare(`SELECT opgave,naeste FROM scanningskoe WHERE opgave IN('ord','konto')`),
     ]),
   ])
-  const konti = koe.results.filter(x => x.opgave === 'konto'), plan = [...soegeplan(r), ...konti], nu = new Date().toISOString()
+  const konti = koe.results.filter(x => x.opgave === 'konto'), antal = soegeplan(r).length + konti.length, nu = new Date().toISOString()
   return {
     satOp: erSatOp(env), paaPause: v.bluesky_pause === '1', konto: v.bluesky_session ? JSON.parse(v.bluesky_session).konto : null, fejl: v.bluesky_fejl || null, venterTil: v.bluesky_venter && v.bluesky_venter > nu ? v.bluesky_venter : null, seneste: v.seneste_scanning ?? null,
-    opgaver: plan.length, rundetid: rundetid(plan), igang: koe.results.filter(x => x.naeste <= nu).length,
+    opgaver: antal, plan: laesPlan(v.scan_plan), rundetid: rundetid(antal), igang: koe.results.filter(x => x.naeste <= nu).length,
     forbrug: [{ navn: 'Skrevne rækker', antal: f.skrevet ?? 0, graense: GRAENSER.skrevet }, { navn: 'Læste rækker', antal: f.laest ?? 0, graense: GRAENSER.laest }, { navn: 'Kald til appen', antal: f.worker ?? 0, graense: GRAENSER.worker }, { navn: 'Kald til Bluesky', antal: f.bluesky ?? 0, graense: null }],
     log: log.results, ignorerede: ign.results, oprydning: { irrelevant: Number(v.ryd_irrelevant) || 30, laest: Number(v.ryd_laest) || 90 },
   }
@@ -79,6 +79,10 @@ export async function hentIntegration(env: BskyEnv, db: D1Database): Promise<Int
 export async function gemIntegration(db: D1Database, b: any) {
   const st: D1PreparedStatement[] = []
   if (typeof b.paaPause === 'boolean') st.push(saet(db, 'bluesky_pause', b.paaPause ? '1' : '0'))
+  if (b.plan !== undefined) {
+    if (!['dag', 'time', 'aldrig'].includes(b.plan)) throw new Brugerfejl('Vælg, hvornår der skal søges.')
+    st.push(saet(db, 'scan_plan', b.plan), db.prepare(`UPDATE scanningskoe SET naeste=?,til=NULL,top=NULL,sider=0 WHERE opgave IN('ord','konto')`).bind(naesteGang(b.plan, Date.now())))
+  }
   for (const [k, n] of [['irrelevant', 'ryd_irrelevant'], ['laest', 'ryd_laest']] as const) if (b.oprydning?.[k] !== undefined) {
     const x = b.oprydning[k]; if (!Number.isInteger(x) || x < 7 || x > 730) throw new Brugerfejl('Vælg mellem 7 og 730 dage.')
     st.push(saet(db, n, String(x)))
@@ -90,7 +94,7 @@ export async function testBluesky(env: BskyEnv, db: D1Database, f: Forbrug, hent
   if (!erSatOp(env)) throw new Brugerfejl('Bluesky er ikke sat op endnu.', 'ikke_sat_op', 409)
   const b = new Bluesky(env, db, hent)
   try {
-    const l = await b.soeg('Danmark', new Date(Date.now() - 7 * 864e5).toISOString()), konto = await b.kontonavn()
+    const { l } = await b.soeg('Danmark', new Date(Date.now() - 7 * 864e5).toISOString()), konto = await b.kontonavn()
     await db.batch([saet(db, 'bluesky_fejl', ''), saet(db, 'bluesky_venter', '')]); return { konto, antal: l.length }
   } catch (e) {
     if (!(e instanceof BskyFejl)) throw e

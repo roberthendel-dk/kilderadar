@@ -1,4 +1,4 @@
-import { ARKIVSTATUS, Brugerfejl, SIDELAENGDE, type Foer, type Fund, type Kilde, type KildeInd, type Note, type Logpost, type Ord, type Person, type PersonInd, type Platform, type ProfilFuld, type Regelsaet, type Relevans } from '../../faelles/typer'
+import { type Scanplan, ARKIVSTATUS, Brugerfejl, SIDELAENGDE, type Foer, type Fund, type Kilde, type KildeInd, type Note, type Logpost, type Ord, type Person, type PersonInd, type Platform, type ProfilFuld, type Regelsaet, type Relevans } from '../../faelles/typer'
 import { passer, sorter } from '../../faelles/filter'
 import { laesLink } from '../../faelles/link'
 import { laesPlatform } from '../../faelles/platforme'
@@ -13,7 +13,7 @@ import { DEMOPERSONER, DEMOPLATFORME, demoReserve, lavDemo, lavDemokilder, vurde
 /** Demoen bor i sin egen IndexedDB og kender ikke til serveren. */
 const NAVN = 'kilderadar-demo'
 interface Data { fund: Fund[]; noter: (Note & { fund: number })[]; siden: string; navn: string; kilder: Kilde[]; personer: Person[]; platforme: Platform[]; gennemgange: { id: number; kilde: number; tid: string; resultat: 'gennemgaaet' | 'sprunget_over' }[]
-  profiler: ProfilFuld[]; relevans: Relevans; log: Logpost[]; scan: { seneste: string; pause: boolean; reserve: number; tilbage: number; start: number }; ignorerede: { id: number; navn: string }[]; oprydning: { irrelevant: number; laest: number } }
+  profiler: ProfilFuld[]; relevans: Relevans; log: Logpost[]; scan: { seneste: string; pause: boolean; plan?: Scanplan; reserve: number; tilbage: number; start: number }; ignorerede: { id: number; navn: string }[]; oprydning: { irrelevant: number; laest: number } }
 
 const loefte = <T>(r: IDBRequest<T>) => new Promise<T>((ok, nej) => { r.onsuccess = () => ok(r.result); r.onerror = () => nej(r.error) })
 async function aabn(): Promise<IDBDatabase> {
@@ -46,7 +46,7 @@ export async function startDemo(): Promise<Lager> {
   const regler = (): Regelsaet => ({ profiler: data.profiler, personer: data.personer, ...data.relevans, normalSvar: 2 })
   const omregnAlle = () => { const x = regler(); data.fund = data.fund.map(f => vurderDemo(f, x)) }
   const ordliste = (l: Ord[]) => l.map(o => { const x = laesOrd(o.ord + (o.match === 'starter_med' ? '*' : '')); if (!x) throw new Brugerfejl(`"${o.ord}" kan ikke bruges som søgeord.`); return { ...o, ...x } })
-  const opgaver = () => [...soegeplan(regler()), ...data.personer.flatMap(p => p.profiler.filter(x => x.foelg !== 'nej')).map(() => ({ ord: '', minutter: 60 }))]
+  const opgaver = () => [...soegeplan(regler()), ...data.personer.flatMap(p => p.profiler.filter(x => x.foelg !== 'nej')).map(() => '')]
   const egne = () => data.platforme.filter(p => p.egen)
   const nyId = (l: { id: number }[]) => Math.max(0, ...l.map(x => x.id)) + 1
   const kilde = (id: number) => { const k = data.kilder.find(k => k.id === id); if (!k) throw new Brugerfejl('Kilden findes ikke længere.', 'findes_ikke', 404); return k }
@@ -171,10 +171,10 @@ export async function startDemo(): Promise<Lager> {
     async omregn() { return 0 },
     async integration() {
       const o = opgaver()
-      return { satOp: true, paaPause: data.scan.pause, konto: 'demo.eksempel', fejl: null, venterTil: null, seneste: data.scan.seneste, opgaver: o.length, rundetid: rundetid(o), igang: 0, log: [...data.log].reverse(), ignorerede: [...data.ignorerede], oprydning: { ...data.oprydning },
+      return { satOp: true, paaPause: data.scan.pause, konto: 'demo.eksempel', fejl: null, venterTil: null, seneste: data.scan.seneste, opgaver: o.length, plan: data.scan.plan ?? 'dag', rundetid: rundetid(o.length), igang: 0, log: [...data.log].reverse(), ignorerede: [...data.ignorerede], oprydning: { ...data.oprydning },
         forbrug: [{ navn: 'Skrevne rækker', antal: 11240, graense: 100000 }, { navn: 'Læste rækker', antal: 402300, graense: 5000000 }, { navn: 'Kald til appen', antal: 1610, graense: 100000 }, { navn: 'Kald til Bluesky', antal: 2980, graense: null }] }
     },
-    async gemIntegration(i) { if (i.paaPause !== undefined) data.scan.pause = i.paaPause; Object.assign(data.oprydning, i.oprydning); await gem() },
+    async gemIntegration(i) { if (i.paaPause !== undefined) data.scan.pause = i.paaPause; if (i.plan) data.scan.plan = i.plan; Object.assign(data.oprydning, i.oprydning); await gem() },
     async testBluesky() { return { konto: 'demo.eksempel', antal: 25 } },
     async startScan() {
       if (data.scan.pause) throw new Brugerfejl('Scanningen er sat på pause. Start den igen under Integrationer.', 'pause', 409)

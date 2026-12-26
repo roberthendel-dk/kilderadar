@@ -52,8 +52,8 @@ Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. decembe
 
 - **B-27 Bluesky bruges med en app-adgangskode.** Appen logger ind på en gratis konto og sender aldrig andet end koder i formatet xxxx-xxxx-xxxx-xxxx. Kontoen bør kun bruges til Kilderadar. Koden ligger som Secret. De midlertidige sessionsnøgler ligger i databasen, så der ikke logges ind på ny hvert minut.
 - **B-28 Steder og emner er to slags profiler.** En emneprofil, fx Skoler og børn, giver kun fund, når opslaget også nævner et sted fra de stedprofiler, den er knyttet til. Derfor koster emneprofiler ingen ekstra søgninger.
-- **B-29 Navne på personer søges én gang i timen.**
-- **B-30 Højst 25 opslag pr. søgning og 30 vurderinger pr. kørsel.** Resten tages i næste minut. Det holder CPU-tiden nede og taber intet, medmindre en enkelt søgning giver over 25 nye opslag mellem to scanninger.
+- **B-29 Navne på personer søges sammen med stederne.**
+- **B-30 Højst 25 opslag pr. søgning og 30 vurderinger pr. kørsel.** Resten tages i næste minut. Det holder CPU-tiden nede. Se også B-39.
 - **B-31 Et opslag regnes først som slettet, når det mangler to gange i træk.** Derefter tømmes teksten, og noterne bliver.
 - **B-32 Loggen viser kun scanninger med nye fund eller fejl.** Ellers ville den få 1.440 linjer om dagen.
 - **B-33 Oprydning:** Irrelevante fund slettes efter 30 dage og øvrige efter 90 dage. Begge tal kan ændres. Fund med bogmærke, note, emneord eller opfølgningsdato og brugerens egne opslag ryddes aldrig op.
@@ -61,7 +61,9 @@ Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. decembe
 - **B-35 "Høj aktivitet" kræver mindst 30 fund på 30 dage** at sammenligne med. Før det vises mærket ikke på rigtige fund.
 - **B-36 Mindste aktivitet pr. søgeprofil er udeladt.** Et opslag uden reaktioner kan være den bedste historie. Aktivitet indgår i scoren.
 - **B-37 Notifikationer pr. profil** vises først i fase 5, hvor de bliver bygget.
-- **B-38 Højst én automatisk søgning i timen pr. ord.** Ønsket af brugeren 26. december 2026. Erstatter 15 minutter. Undtaget er **Scan nu**, nye forsøg efter en fejl og resten af en søgning, der gav for mange opslag til én kørsel.
+- **B-38 Automatisk søgning hver dag kl. 6 dansk tid.** Ønsket af brugeren 26. december 2026. Erstatter hvert 15. minut. Under Integrationer kan der skiftes til hver time eller kun **Scan nu**. Valget gælder alle søgeprofiler, så "Hvor tit?" er fjernet fra profilen.
+- **B-39 Søgninger bladrer tilbage.** Ved én daglig søgning kan et ord have flere end 25 nye opslag. Appen henter derfor videre, til hele perioden er dækket, dog højst omkring 500 opslag pr. ord pr. runde. Fulgte profiler hentes med de 20 nyeste opslag uden at bladre.
+- **B-40 Kendte fund opdateres stadig løbende.** Reaktioner og slettede opslag kontrolleres højst én gang i timen pr. fund. Det er opslag på kendte fund og ikke nye søgninger.
 
 ## Konflikter i kravene, og hvordan de er løst
 
@@ -69,7 +71,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. decembe
 |---|---|---|
 | "Ulæst" som status og "Gemt" som kort (§5, §14) | Bogmærke og status blandes | Bogmærke er sit eget felt |
 | Alle otte handlinger på hvert kort (§6) | Kortene bliver tunge | Fire vises. Resten ligger i menuen og sidepanelet |
-| Søgeinterval pr. profil (§10) | Ens ord søges kun én gang | Korteste ønskede interval vinder |
+| Søgeinterval pr. profil (§10) | Ens ord søges kun én gang | Ét fælles tidspunkt for alle profiler, se B-38 |
 | Omtale på flere platforme (§12, §13) | Kun én automatisk platform | Bluesky sammenholdes med egne, manuelt tilføjede fund |
 | Højrekolonnen (§8) på mobil | Skubber feedet ned | Kun runden vises. Resten ligger under Mere |
 

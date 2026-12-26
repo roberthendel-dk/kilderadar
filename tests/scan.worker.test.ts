@@ -4,6 +4,7 @@ import { migrer } from '../src/worker/skema'
 import { koer, regelaendring, ryd, saet, synkroniserKoe } from '../src/worker/scan'
 import { gemProfil, hentIntegration, hentProfiler, ignorer, saetFoelg, startScan, testBluesky } from '../src/worker/profiler'
 import { hentEt, hentFund, slet } from '../src/worker/fund'
+import { gemIntegration } from '../src/worker/profiler'
 import { bogfoer, hentForbrug, taelDb } from '../src/worker/taeldb'
 import { laesOpslag } from '../src/worker/bluesky'
 
@@ -13,7 +14,7 @@ let n = 0
 const post = (text: string, x: any = {}) => { const id = x.id ?? 'p' + ++n; return { uri: `at://did:plc:${x.did ?? 'aaa'}/app.bsky.feed.post/${id}`, author: { did: 'did:plc:' + (x.did ?? 'aaa'), handle: 'a.bsky.social', displayName: 'Anna' }, record: { text, createdAt: x.tid ?? iso(-10), langs: ['da'], ...x.record }, indexedAt: x.tid ?? iso(-10), replyCount: x.svar ?? 0, likeCount: 0, repostCount: 0, quoteCount: 0, ...x.p } }
 
 /** En efterligning af Bluesky, der husker, hvad der bliver spurgt om */
-function falsk(o: { soeg?: (q: string, siden: string) => any; opslag?: (u: string[]) => any; feed?: () => any; svar?: (sti: string, nr: number) => Response | null } = {}) {
+function falsk(o: { soeg?: (q: string, siden: string, til: string | null) => any; opslag?: (u: string[]) => any; feed?: () => any; svar?: (sti: string, nr: number) => Response | null } = {}) {
   const kald: string[] = [], q: string[] = []
   const hent = async (url: string, i?: RequestInit) => {
     const u = new URL(url), sti = u.pathname.split('/').pop()!; kald.push(sti)
@@ -21,7 +22,7 @@ function falsk(o: { soeg?: (q: string, siden: string) => any; opslag?: (u: strin
     if (sti.endsWith('createSession')) return Response.json({ accessJwt: 'A', refreshJwt: 'R', handle: 'test.bsky.social', did: 'did:plc:mig', didDoc: { service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.eksempel' }] } })
     if (sti.endsWith('refreshSession')) return Response.json({ accessJwt: 'A2', refreshJwt: 'R2' })
     if (!(i?.headers as any)?.Authorization) return Response.json({ error: 'AuthMissing' }, { status: 401 })
-    if (sti.endsWith('searchPosts')) { q.push(u.searchParams.get('q')!); return Response.json({ posts: o.soeg?.(u.searchParams.get('q')!, u.searchParams.get('since')!) ?? [] }) }
+    if (sti.endsWith('searchPosts')) { q.push(u.searchParams.get('q')!); return Response.json({ posts: o.soeg?.(u.searchParams.get('q')!, u.searchParams.get('since')!, u.searchParams.get('until')) ?? [] }) }
     if (sti.endsWith('getAuthorFeed')) return Response.json({ feed: o.feed?.() ?? [] })
     if (sti.endsWith('resolveHandle')) return Response.json({ did: 'did:plc:politiker' })
     return Response.json({ posts: o.opslag?.(u.searchParams.getAll('uris')) ?? [] })
@@ -38,7 +39,7 @@ const kunEt = async (ord = 'fensmark') => { await db.prepare(`DELETE FROM scanni
 beforeEach(async () => {
   await migrer(db); n = 0
   await db.batch(['gennemgange', 'manuelle_kilder', 'overvaagede_konti', 'person_profiler', 'personer', 'noter', 'fund_match', 'fund_person', 'arbejde', 'aktivitet', 'fund', 'indstillinger', 'huskede_id', 'scanningskoe', 'scanningslog', 'kvoteforbrug'].map(t => db.prepare('DELETE FROM ' + t)))
-  await saet(db, 'koe_klar', '1').run(); await synkroniserKoe(db)
+  await saet(db, 'koe_klar', '1').run(); await saet(db, 'scan_plan', 'time').run(); await synkroniserKoe(db)
 })
 
 describe('scanning', () => {
@@ -72,6 +73,33 @@ describe('scanning', () => {
   it('spørger kun efter nyt næste gang', async () => {
     await kunEt(); const siden: string[] = [], b = falsk({ soeg: (_q, s) => { siden.push(s); return [post('Fensmark', { tid: iso(-10) })] } })
     await trin(b); await trin(b, 61); expect(siden).toEqual([iso(-3 * 1440), iso(-25)])
+  })
+})
+
+describe('hvornår der søges', () => {
+  const plan = (p: string) => gemIntegration(db, { plan: p }), naeste = async () => (await koe())[0].naeste
+  it('hver dag kl. 6 er standard, og Scan nu flytter det ikke', async () => {
+    await db.prepare(`DELETE FROM indstillinger WHERE noegle='scan_plan'`).run(); expect((await hentIntegration(E, db)).plan).toBe('dag')
+    await kunEt(); const b = falsk(); await trin(b, 0, false); expect(await naeste()).toBe('2026-12-27T05:00:00.000Z')
+    await trin(b, 16 * 60, false); expect(b.q).toHaveLength(1); await trin(b, 17 * 60, false); expect(b.q).toHaveLength(2); expect(await naeste()).toBe('2026-12-28T05:00:00.000Z')
+  })
+  it('kan slås fra, og så søges der kun med Scan nu', async () => {
+    await plan('aldrig'); await kunEt(); await plan('aldrig'); const b = falsk()
+    await trin(b, 5 * 1440, false); expect(b.q).toHaveLength(0)
+    await startScan(E, db); const t = (Date.now() - T0) / 6e4 + 1; await trin(b, t); expect(b.q).toHaveLength(1); await trin(b, t + 1440, false); expect(b.q).toHaveLength(1)
+  })
+  it('nye ord venter til næste planlagte scanning', async () => { await plan('aldrig'); await db.prepare('DELETE FROM scanningskoe').run(); await synkroniserKoe(db); expect((await koe('AND naeste<\'9999\'')).length).toBe(0) })
+  it('afviser ukendte valg', async () => { await expect(plan('minut')).rejects.toThrow() })
+  it('henter et helt døgns opslag, også når der er mange', async () => {
+    await kunEt(); const P = [...Array(140)].map((_, i) => post('Fensmark nr ' + i, { tid: iso(-5 - i * 10) }))
+    const b = falsk({ soeg: (_q, s, til) => P.filter(p => p.record.createdAt >= s && (!til || p.record.createdAt < til)).slice(0, 25) })
+    let t = await trin(b), n = 1; while (t.tilbage && n < 30) { t = await trin(b); n++ }
+    expect(await db.prepare('SELECT count(*) n FROM fund').first('n')).toBe(140); expect(n).toBeLessThan(9)
+    const [k] = await koe(); expect(k).toMatchObject({ til: null, top: null, sider: 0, seneste_id: iso(-5), naeste: iso(60) })
+  })
+  it('giver op på et ord, der rammer alt', async () => {
+    await kunEt(); const b = falsk({ soeg: (_q, _s, til) => { const f = til ? Date.parse(til) : T0; return [...Array(25)].map((_, i) => post('Intet', { tid: new Date(f - 1000 * (i + 1)).toISOString() })) } })
+    let t = await trin(b), n = 1; while (t.tilbage && n < 60) { t = await trin(b); n++ } expect(n).toBe(21)
   })
 })
 
@@ -142,13 +170,13 @@ describe('opdatering og oprydning', () => {
 describe('regler, der ændres', () => {
   it('ny profil giver nye søgninger og vurderer gamle fund på ny', async () => {
     await kunEt(); await trin(falsk({ soeg: () => [post('Bålhytten i Fensmark brændte')] })); const foer = (await hentProfiler(db)).length
-    const id = await gemProfil(db, null, { navn: 'Bål', farve: '#112233', aktiv: true, erSted: false, stederFra: [], sprog: 'da', interval: 15, ord: [{ ord: 'bålhytte', match: 'starter_med', rolle: 'mindst_et' }] })
+    const id = await gemProfil(db, null, { navn: 'Bål', farve: '#112233', aktiv: true, erSted: false, stederFra: [], sprog: 'da', ord: [{ ord: 'bålhytte', match: 'starter_med', rolle: 'mindst_et' }] })
     expect((await koe(`AND noegle='bålhytte'`))).toHaveLength(1); for (let i = 0; i < 2; i++) await koer(E, db, f(), { hent: falsk().hent }) // først oprydning, så omregning
     expect((await alle())[0].match.map(m => m.profil)).toContain(id)
     await db.prepare('DELETE FROM soegeprofiler WHERE id=?').bind(id).run(); await regelaendring(db); expect(await koe(`AND noegle='bålhytte'`)).toHaveLength(0); expect((await hentProfiler(db)).length).toBe(foer)
   })
   it('afviser ugyldige profiler', async () => {
-    const p = { navn: 'A', farve: '#112233', aktiv: true, erSted: false, stederFra: [], sprog: 'da' as const, interval: 15, ord: [] }
+    const p = { navn: 'A', farve: '#112233', aktiv: true, erSted: false, stederFra: [], sprog: 'da' as const, ord: [] }
     await expect(gemProfil(db, null, p)).rejects.toThrow(/mindst ét ord/i); await expect(gemProfil(db, null, { ...p, ord: [{ ord: '!!', match: 'helt_ord', rolle: 'mindst_et' }] })).rejects.toThrow(/kan ikke bruges/)
     const [n] = await hentProfiler(db); await expect(gemProfil(db, n.id, { ...n, erSted: false })).rejects.toThrow(/bruges som område/)
   })

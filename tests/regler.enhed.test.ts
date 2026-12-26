@@ -8,7 +8,7 @@ const R: Regelsaet = { profiler: STANDARDPROFILER, personer: [], signal: STANDAR
 const v = (tekst: string, x: Partial<Vurderes> = {}, r: Partial<Regelsaet> = {}) => vurder(goerKlar({ ...R, ...r }), { tekst, tid: '2026-12-26T11:00:00Z', svar: 0, reaktioner: 0, delinger: 0, manuel: false, ...x }, nu)
 const profiler = (t: string, x = {}, r = {}) => [...new Set(v(t, x, r).match.map(m => m.profil))].sort()
 const o = (rolle: Ord['rolle'], ...l: string[]): Ord[] => l.map(x => ({ ...laesOrd(x)!, rolle }))
-const p = (x: Partial<ProfilFuld>): ProfilFuld => ({ id: 9, navn: 'T', farve: '#000000', aktiv: true, erSted: false, stederFra: [], sprog: 'alle', interval: 15, ord: [], ...x })
+const p = (x: Partial<ProfilFuld>): ProfilFuld => ({ id: 9, navn: 'T', farve: '#000000', aktiv: true, erSted: false, stederFra: [], sprog: 'alle', ord: [], ...x })
 const en = (ord: Ord[], x = {}) => ({ profiler: [p({ ord, ...x })] })
 
 describe('ord', () => {
@@ -78,11 +78,9 @@ describe('score', () => {
 describe('søgeplan', () => {
   it('søger ens ord én gang, og emneprofiler koster ikke ekstra', () => {
     const s = soegeplan(R), kun = soegeplan({ ...R, profiler: STANDARDPROFILER.slice(0, 2) })
-    expect(s).toEqual(kun); expect(new Set(s.map(x => x.ord.toLowerCase())).size).toBe(s.length); expect(rundetid(s)).toBe(60)
+    expect(s).toEqual(kun); expect(new Set(s.map(x => x.toLowerCase())).size).toBe(s.length); expect(rundetid(s.length)).toBe(60)
   })
-  it('søger aldrig oftere end én gang i timen', () => expect(soegeplan({ ...R, profiler: [p({ erSted: true, interval: 15, ord: STANDARDPROFILER[0].ord })] }).every(x => x.minutter === 60)).toBe(true))
   it('strækker rundetiden, når der er for mange ord', () => {
-    const l = (n: number, m = 15) => Array.from({ length: n }, () => ({ minutter: m }))
-    expect([rundetid([]), rundetid(l(45)), rundetid(l(60)), rundetid(l(45, 60))]).toEqual([0, 15, 20, 60])
+    expect([0, 45, 180, 240].map(rundetid)).toEqual([0, 60, 60, 80])
   })
 })

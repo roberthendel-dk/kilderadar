@@ -125,30 +125,22 @@ export function vurder(k: Klar, o: Vurderes, nu: Date): Vurdering {
 }
 
 /** Alt, der skal søges efter på Bluesky. Ens ord søges kun én gang, og en profil med steder fra andre profiler lægger intet til */
-/** Ingen søgning gentages automatisk oftere end dette */
-export const MINDST_MINUTTER = 60
-export const INTERVALLER = [60, 180, 360, 720]
-export function soegeplan(r: Regelsaet): { ord: string; minutter: number }[] {
-  const ud = new Map<string, { ord: string; minutter: number }>()
-  const laeg = (ord: string, oensket: number) => { const minutter = Math.max(MINDST_MINUTTER, oensket), k = ord.toLowerCase(), f = ud.get(k); if (!f) ud.set(k, { ord, minutter }); else f.minutter = Math.min(f.minutter, minutter) }
+export function soegeplan(r: Regelsaet): string[] {
+  const ud = new Map<string, string>()
+  const brug = (l: Ord[]) => l.forEach(o => laeg(o.ord)), laeg = (ord: string) => { const k = ord.toLowerCase(); if (!ud.has(k)) ud.set(k, ord) }
   const p = r.profiler.filter(p => p.aktiv), aktive = new Set(p.map(x => x.id))
-  const brug = (l: Ord[], min: number) => l.forEach(o => laeg(o.ord, min))
-  for (const x of p) if (!x.ord.some(o => o.rolle === 'ogsaa') && !x.stederFra.some(s => aktive.has(s))) brug(x.ord.filter(o => o.rolle === 'mindst_et'), x.interval)
+  for (const x of p) if (!x.ord.some(o => o.rolle === 'ogsaa') && !x.stederFra.some(s => aktive.has(s))) brug(x.ord.filter(o => o.rolle === 'mindst_et'))
   for (const x of p) {
     const m = x.ord.filter(o => o.rolle === 'mindst_et'), og = x.ord.filter(o => o.rolle === 'ogsaa'), steder = p.filter(y => x.stederFra.includes(y.id)).flatMap(y => y.ord.filter(o => o.rolle === 'mindst_et'))
     if (!m.length || (!og.length && !steder.length)) continue
     // Søg på den gruppe, der koster færrest nye søgninger
     const nye = (l: Ord[]) => l.filter(o => !ud.has(o.ord.toLowerCase())).length
-    brug([m, og, steder].filter(l => l.length).sort((a, b) => nye(a) - nye(b) || a.length - b.length)[0], x.interval)
+    brug([m, og, steder].filter(l => l.length).sort((a, b) => nye(a) - nye(b) || a.length - b.length)[0])
   }
-  for (const x of r.personer) if (x.aktiv) for (const n of [x.navn, ...x.navneformer]) laeg(n, 60)
+  for (const x of r.personer) if (x.aktiv) for (const n of [x.navn, ...x.navneformer]) laeg(n)
   return [...ud.values()]
 }
 export const PR_MINUT = 3
-/** Hvor lang tid der reelt går mellem to søgninger på det samme ord */
-export function rundetid(opgaver: { minutter: number }[]): number {
-  if (!opgaver.length) return 0
-  const pres = opgaver.reduce((s, o) => s + 1 / o.minutter, 0) / PR_MINUT
-  return Math.ceil(Math.min(...opgaver.map(o => o.minutter)) * Math.max(1, pres) - 1e-6)
-}
+/** Minutter mellem to søgninger på det samme ord, når der søges hver time. Aldrig under 60 */
+export const rundetid = (antal: number) => (antal ? Math.max(60, Math.ceil(antal / PR_MINUT)) : 0)
 export type { Personregel }
