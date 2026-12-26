@@ -1,0 +1,8 @@
+{
+  // Kun til tests. Nøglen er opdigtet: kr-testnoegle
+  "name": "kilderadar-test",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "vars": { "ADGANGSNOEGLE_HASH": "13002c02a653b58a5402a98964203c8a37d8228fa83cd45a649c29f04135926e" },
+  "d1_databases": [{ "binding": "DB", "database_name": "test", "database_id": "test" }]
+}

@@ -39,6 +39,11 @@ Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. decembe
   - **Profiler på andre platforme** kan med ét klik lægges på den manuelle runde. Intet hentes automatisk.
   - Listen er til personer med en offentlig rolle. Det står i brugerfladen.
 - **B-16 Kun Næstved og Faxe fra start.**
+- **B-17 Databasen opretter og opdaterer sig selv.** Cloudflare opretter D1 ved første udgivelse, og Workeren kører manglende migreringer ved første kald. Hver migrering er én transaktion. Det erstatter migrering som et trin i udgivelsen og fjerner behovet for et database-ID og særlige rettigheder.
+- **B-18 "Gem et opslag" er rykket frem fra fase 2 til fase 1.** Ellers kunne den rigtige database ikke afprøves af brugeren.
+- **B-19 Kun det byggede vises.** Scan nu, runden, genveje, forbrug, integrationer, statistik og redigering af søgeprofiler dukker op i de faser, hvor de bliver bygget.
+- **B-20 Publiceret, irrelevant og arkiveret ligger i Arkiv** og ikke i det daglige feed. Søgning finder dem stadig.
+- **B-21 Noter er ikke krypteret i databasen.** Det står i appen under Indstillinger.
 
 ## Konflikter i kravene, og hvordan de er løst
 
@@ -55,7 +60,8 @@ Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. decembe
 1. **Få fund.** Dansk lokalstof på Bluesky kan være sparsomt. Mål antallet af brugbare fund i de første 14 dage efter fase 3, før fase 4 bygges.
 2. **CPU-grænsen.** Skal måles på Cloudflare tidligt i fase 3. Reserveplan: færre søgninger pr. minut.
 3. **Fælles konto.** Andre Workers på kontoen bruger af samme daglige grænser. Appen kan kun se sit eget forbrug.
-4. **Migreringer ved udgivelse.** Build-tokenet skal have ret til at redigere D1. Afprøves i fase 1.
+4. **Automatisk oprettelse af databasen** er beskrevet i Cloudflares dokumentation, men er ikke afprøvet på brugerens konto endnu. Reserveplan: Opret databasen `kilderadar` i Cloudflare, og skriv dens ID i `wrangler.jsonc`.
+5. **Sårbarheder i byggeværktøjer.** `npm audit` melder om sharp og undici, som følger med Wrangler. De bruges kun under udvikling og er ikke med i appen.
 
 ## Afklaret med brugeren
 

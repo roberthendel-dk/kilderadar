@@ -14,7 +14,7 @@ src/web/            brugerflade
 src/worker/         api, login, planlægger
 src/worker/kilder/  bluesky.ts og fælles interface
 src/faelles/        normalisering, match, score, linkgenkendelse (ren kode med tests)
-migrations/  tests/  docs/  mockups/
+tests/  docs/  mockups/
 ```
 
 `src/faelles/` bruges af både Worker, browser og demo. Derfor giver "Prøv profilen" samme resultat som en rigtig scanning.
@@ -52,11 +52,15 @@ Browseren sender adgangsnøglen én gang. Workeren sammenligner hash, opretter e
 
 ## Hemmeligheder
 
-`ADGANGSNOEGLE_HASH`, `BLUESKY_BRUGER`, `BLUESKY_APP_ADGANGSKODE`, `VAPID_PRIVAT` og `HMAC_NOEGLE`. De oprettes i Cloudflares brugerflade.
+`ADGANGSNOEGLE_HASH`, `BLUESKY_BRUGER`, `BLUESKY_APP_ADGANGSKODE` og `VAPID_PRIVAT`. De oprettes i Cloudflares brugerflade. I fase 1 bruges kun `ADGANGSNOEGLE_HASH`.
 
 ## Udgivelse
 
-Cloudflare henter fra GitHub ved push til `main`. Byg: `npm run build`. Udgiv: `wrangler d1 migrations apply` efterfulgt af `wrangler deploy`. Fejler migreringen, udgives koden ikke.
+Cloudflare henter fra GitHub ved push til `main`. Byg: `npm run build`. Udgiv: `npx wrangler deploy`. Databasen oprettes ved første udgivelse og bringes op på nyeste version ved første kald.
+
+## To datalag
+
+`src/web/lager/lager.ts` beskriver alt, hvad brugerfladen må gøre med data. `api.ts` taler med serveren, `demo.ts` med browserens IndexedDB. Ingen af dem kender den anden. En test sammenligner deres resultater i alle visninger og filtre.
 
 ## Fravalgt
 
