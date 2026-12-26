@@ -1,8 +1,18 @@
 # Kilderadar
 
-Personligt researchværktøj til lokaljournalistik. **Version 0.1: fase 1 af 6.**
+Personligt researchværktøj til lokaljournalistik. **Version 0.2: fase 2 af 6.**
 
-Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Den manuelle runde kommer i fase 2 og den automatiske scanning af Bluesky i fase 3.
+Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Den automatiske scanning af Bluesky kommer i fase 3.
+
+## Den manuelle runde
+
+1. Gå til **Manuelle kilder**, og vælg **Tilføj kilde** eller **Indsæt mange**. Ét link pr. linje, gerne med navn.
+2. Tryk **Fortsæt gennemgang** på overblikket. Kilden åbner i en ny fane.
+3. Kom tilbage til Kilderadar, og vælg **Gennemgået**, **Gem et opslag herfra** eller **Spring over**. Springer du over, kommer kilden igen i morgen.
+
+Under **Platforme** kan du tilføje en platform, der mangler, og rette en søgeadresse, hvis en platform har ændret den.
+
+Under **Personer** kan du indsætte byrådet på én gang: `Navn; parti; kommune; rolle`, én person pr. linje. Du kan også kopiere fire kolonner fra et regneark.
 
 ## Sæt appen op uden terminal
 
@@ -35,7 +45,7 @@ Mister du nøglen, laver du en ny på samme måde. Dine data bliver liggende.
 
 - **Appen henter ikke opslag.** Når du gemmer et link, skriver du selv det, du vil huske.
 - **Demoen** ligger kun i din browser og blandes aldrig med dine egne fund.
-- **Nye fund** tæller fra dit forrige besøg. Et besøg slutter efter 30 minutter uden aktivitet.
+- **Nye fund** tæller det, appen selv har fundet siden dit forrige besøg. Dine egne opslag tæller ikke med. Et besøg slutter efter 30 minutter uden aktivitet.
 - **Fortrolige kilder** hører ikke hjemme her. Noterne er ikke krypteret i databasen.
 - **Backup** kommer i fase 5. Indtil da gemmer Cloudflare D1 tidligere versioner af databasen i 7 dage på gratisplanen.
 

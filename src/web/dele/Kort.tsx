@@ -5,6 +5,7 @@ import { STATUSNAVN, type Fund, type Profil } from '../../faelles/typer'
 import { fremhaev, titel } from '../../faelles/tekst'
 import { visDato, visTid } from '../../faelles/tid'
 import { Ikon, Maerke, Radar } from './basis'
+import { usePlatform } from './platforme'
 
 export const SCOREHJAELP = 'Viser, hvor godt fundet passer til dine søgeord. Siger intet om, hvorvidt oplysningerne er rigtige.'
 
@@ -37,6 +38,12 @@ export interface Handlinger {
   demolink: (() => void) | null
 }
 
+/** Afsender, eller stedet opslaget kom fra, når brugeren ikke har skrevet en afsender */
+export function Afsender({ f }: { f: Fund }) {
+  const p = usePlatform(f.platform).navn
+  return <>{f.afsenderNavn ?? f.forum ?? (f.manuel ? p : 'Ukendt afsender')}</>
+}
+
 export const Kort = memo(function Kort({ f, profiler, h, aktiv, valg }: { f: Fund; profiler: Profil[]; h: Handlinger; aktiv: boolean; valg: boolean | null }) {
   const ny = f.status === 'ulaest', t = titel(f)
   const rest = f.tekst && !f.overskrift && f.tekst.startsWith(t) ? f.tekst.slice(t.length).trim() : f.tekst
@@ -49,7 +56,7 @@ export const Kort = memo(function Kort({ f, profiler, h, aktiv, valg }: { f: Fun
         {valg !== null && <input type="checkbox" className="size-5 flex-none accent-[#7353E8]" checked={valg} onChange={() => h.vaelg(f.id)} onClick={e => e.stopPropagation()} aria-label={`Vælg ${t}`} />}
         <Maerke p={f.platform} />
         <div className="min-w-0 flex-1 leading-[1.35]">
-          <strong className="text-[14px] font-semibold text-ink">{f.afsenderNavn ?? 'Ukendt afsender'}</strong> {f.afsenderHandle}{f.forum && <> i {f.forum}</>}
+          <strong className="text-[14px] font-semibold text-ink"><Afsender f={f} /></strong> {f.afsenderHandle}{f.forum && f.afsenderNavn && <> i {f.forum}</>}
           <br />{visTid(f.offentliggjort ?? f.registreret)}{f.manuel ? ', tilføjet af dig' : `, fundet ${visTid(f.registreret)}`}
         </div>
         {f.score !== null && (

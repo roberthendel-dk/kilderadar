@@ -38,6 +38,28 @@ export interface Foer { id: number; status: Status; gemt: boolean; opfoelgning: 
 export interface NytFund { url: string; tekst?: string; overskrift?: string; afsender?: string; forum?: string; offentliggjort?: string }
 export interface Indstillinger { navn: string }
 
+export interface Platform { id: string; navn: string; farve: string | null; soegeskabelon: string | null; vaert: string | null; egen: boolean; typer: { id: number; navn: string }[] }
+/** 0 betyder hverdage. Ellers antal dage mellem gennemgange */
+export const HYPPIGHEDER: [number, string][] = [[1, 'Hver dag'], [0, 'Hverdage'], [2, 'Hver 2. dag'], [3, 'Hver 3. dag'], [7, 'En gang om ugen'], [14, 'Hver 14. dag'], [30, 'En gang om måneden']]
+export const PRIORITETER: [number, string][] = [[1, 'Høj'], [2, 'Almindelig'], [3, 'Lav']]
+export const KATEGORIER = ['Lokale borgergrupper', 'Landsbyer', 'Politik', 'Forældre og skoler', 'Trafik', 'Kultur', 'Erhverv', 'Foreninger', 'Boligområder', 'Protest- og interessegrupper']
+export type Resultat = 'gennemgaaet' | 'sprunget_over'
+export interface Kilde {
+  id: number; navn: string; url: string; platform: string; typeId: number; type: string; omraade: string | null; kategori: string | null
+  prioritet: number; hyppighed: number; medlemmer: number | null; noter: string | null; aktiv: boolean; personProfilId: number | null
+  /** Dansk dag, hvor kilden skal ses næste gang */
+  naeste: string
+  /** Seneste gang den blev gennemgået */
+  sidst: string | null
+  idag: Resultat | null
+}
+export interface KildeInd { navn: string; url: string; typeId: number; omraade?: string | null; kategori?: string | null; prioritet?: number; hyppighed?: number; medlemmer?: number | null; noter?: string | null; aktiv?: boolean; personProfilId?: number | null }
+export interface Kildeside { kilder: Kilde[]; platforme: Platform[] }
+export interface PlatformInd { navn: string; farve?: string | null; soegeskabelon?: string | null; vaert?: string | null }
+export interface PersonProfil { id: number; url: string; platform: string; paaRunden: boolean }
+export interface Person { id: number; navn: string; rolle: string | null; parti: string | null; kommune: string | null; profiler: PersonProfil[] }
+export interface PersonInd { navn: string; rolle?: string | null; parti?: string | null; kommune?: string | null; profiler?: string[] }
+
 export const HOEJ_RELEVANS = 60
 export const SIDELAENGDE = 30
 

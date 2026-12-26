@@ -1,5 +1,22 @@
 # Testrapport
 
+## Fase 2, 26. december 2026
+
+| Nr. | Test | Resultat |
+|---|---|---|
+| 6 | Første udgivelse via Cloudflare uden terminal | Bestået af brugeren. Login og lagring virker i Chrome på Mac |
+| 7 | Genkendelse af platform og kildetype, egne platforme, lister med blandede links | Bestået |
+| 8 | Rækkefølge, forsinkelse, hverdage og døgnskift ved dansk midnat og sommertid | Bestået |
+| 9 | En kilde bliver ikke set af kun at blive åbnet. Den åbnede kilde huskes efter genindlæsning | Bestået |
+| 10 | Søgegenveje bygger den rigtige adresse | Bestået |
+| 10 | Søgegenveje på de rigtige platforme, computer og iPhone | **Ikke gennemført.** Kræver login på platformene |
+| 19a | Personer: tilføj, indsæt liste, ret, slet, læg profil på runden | Bestået |
+| – | Opgradering af database fra version 0.1 med bevarede data | Bestået |
+| 28 | 1440, 1024 og 390 px, lys og mørk | Bestået i Chromium |
+| – | Safari, iPhone, Firefox, skærmlæser og CPU-tid på Cloudflare | **Ikke gennemført** |
+
+85 automatiske tests. Begge browsertest (fase 1 og 2) er kørt.
+
 ## Fase 1, 26. december 2026
 
 | Nr. | Test | Resultat |

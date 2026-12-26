@@ -1,4 +1,7 @@
-import type { Fund, Grund, Note, Profil } from '../../faelles/typer'
+import type { Fund, Grund, Kilde, Note, Person, Platform, Profil } from '../../faelles/typer'
+import { PLATFORMNAVN } from '../../faelles/link'
+import { PLATFORMTYPER } from '../../faelles/platforme'
+import { naesteDag } from '../../faelles/runde'
 import { dag, plusDage } from '../../faelles/tid'
 
 export const DEMOPROFILER: Omit<Profil, 'ulaeste'>[] = [
@@ -42,3 +45,27 @@ export function lavDemo(nu = new Date()): { fund: Fund[]; noter: (Note & { fund:
   })
   return { fund, noter, siden: min(12, 0) }
 }
+
+let t = 0
+export const DEMOPLATFORME: Platform[] = Object.entries(PLATFORMNAVN).map(([id, navn]) => ({
+  id, navn, farve: null, soegeskabelon: PLATFORMTYPER[id][0] || null, vaert: null, egen: false, typer: PLATFORMTYPER[id].slice(1).map(navn => ({ id: ++t, navn })),
+}))
+// navn, platform, type, område, kategori, prioritet, hyppighed, dage siden sidst (0 = set i dag, null = aldrig)
+const K: [string, string, string, string, string, number, number, number | null][] = [
+  ['Os i Klinteby', 'facebook', 'Gruppe', 'Faxe', 'Landsbyer', 1, 1, 0], ['Hvad sker der ved Åsen?', 'facebook', 'Gruppe', 'Næstved', 'Lokale borgergrupper', 1, 1, 4], ['Naboer ved Åen', 'facebook', 'Gruppe', 'Næstved', 'Boligområder', 2, 2, 0],
+  ['Borgere mod Omvejen', 'facebook', 'Gruppe', 'Næstved', 'Protest- og interessegrupper', 1, 1, 1], ['Klinteby Badelaug', 'facebook', 'Side', 'Faxe', 'Foreninger', 3, 7, 3], ['Debat i Klinteby', 'instagram', 'Hashtag', 'Faxe', 'Lokale borgergrupper', 2, 1, 1],
+  ['Det grønne torv', 'instagram', 'Profil', 'Næstved', 'Kultur', 3, 3, 0], ['Søgning: Klinteby', 'tiktok', 'Søgning', 'Faxe', 'Lokale borgergrupper', 2, 2, 2], ['Lokalt erhvervsnetværk', 'linkedin', 'Virksomhedsside', 'Næstved', 'Erhverv', 2, 7, 8],
+  ['Trafik ved Omvejen', 'x', 'Liste', 'Næstved', 'Trafik', 2, 1, 0], ['Klinteby TV', 'youtube', 'Kanal', 'Faxe', 'Kultur', 3, 7, 7], ['r/klinteby', 'reddit', 'Subreddit', 'Faxe', 'Lokale borgergrupper', 3, 3, 1], ['Landsbyforum', 'web', 'Forum', 'Næstved', 'Landsbyer', 2, 1, null],
+  ['Ellen Falkenberg på Facebook', 'facebook', 'Side', 'Næstved', 'Politik', 1, 1, 1],
+]
+export function lavDemokilder(nu = new Date()): Kilde[] {
+  return K.map(([navn, platform, type, omraade, kategori, prioritet, hyppighed, d], i) => {
+    const s = d === null ? null : new Date(+nu - d * 864e5)
+    return { id: i + 1, navn, url: 'demo:k' + (i + 1), platform, type, typeId: DEMOPLATFORME.find(p => p.id === platform)!.typer.find(x => x.navn === type)!.id, omraade, kategori, prioritet, hyppighed, medlemmer: null, noter: null, aktiv: true, personProfilId: null, naeste: s ? naesteDag(dag(s), hyppighed) : dag(nu), sidst: s?.toISOString() ?? null, idag: d === 0 ? 'gennemgaaet' : null }
+  })
+}
+/** Opdigtede politikere og partier */
+export const DEMOPERSONER: Person[] = [
+  { id: 1, navn: 'Ellen Falkenberg', rolle: 'Formand for skoleudvalget', parti: 'Kystlisten', kommune: 'Næstved', profiler: [{ id: 1, url: 'demo:k14', platform: 'facebook', paaRunden: true }, { id: 2, url: 'demo:p2', platform: 'instagram', paaRunden: false }] },
+  { id: 2, navn: 'Mogens Tranekær', rolle: 'Medlem af byrådet', parti: 'Landsbylisten', kommune: 'Faxe', profiler: [{ id: 3, url: 'demo:p3', platform: 'x', paaRunden: false }] },
+]

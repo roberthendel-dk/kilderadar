@@ -25,7 +25,7 @@ function betingelser(s: Spoergsmaal, siden: string): { hvor: string[]; v: unknow
   const p = (x: unknown) => { v.push(x); return '?' + v.length }
   if (s.visning === 'arkiv') hvor.push(`a.status IN(${ARKIV})`)
   else if (s.visning !== 'soeg' && s.visning !== 'gemte') hvor.push(`a.status NOT IN(${ARKIV})`)
-  if (s.visning === 'nye') hvor.push(`f.registreret>${p(siden)}`)
+  if (s.visning === 'nye') hvor.push(`f.manuel=0 AND f.registreret>${p(siden)}`)
   if (s.visning === 'doegn') hvor.push(`f.registreret>${p(new Date(Date.now() - 864e5).toISOString())}`)
   if (s.visning === 'gemte') hvor.push('a.gemt=1')
   if (s.visning === 'opfoelgning') hvor.push(`a.status='opfoelgning'`)
@@ -80,7 +80,7 @@ export async function hentOverblik(db: D1Database): Promise<Overblik> {
   const siden = await graense(db)
   const aktiv = `JOIN arbejde a ON a.fund_id=f.id WHERE a.status NOT IN(${ARKIV})`
   const r = await db.batch<Raekke>([
-    db.prepare(`SELECT count(*) n FROM fund f ${aktiv} AND f.registreret>?`).bind(siden),
+    db.prepare(`SELECT count(*) n FROM fund f ${aktiv} AND f.manuel=0 AND f.registreret>?`).bind(siden),
     db.prepare(`SELECT count(*) n FROM fund f ${aktiv} AND f.registreret>?`).bind(new Date(Date.now() - 864e5).toISOString()),
     db.prepare(`SELECT count(*) n FROM arbejde WHERE gemt=1`),
     db.prepare(`SELECT count(*) n FROM arbejde WHERE status='opfoelgning'`),
@@ -133,7 +133,8 @@ export async function alleLaest(db: D1Database, s: Spoergsmaal): Promise<Foer[]>
 const kort = (s: unknown, maks: number) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, maks) : null)
 
 export async function tilfoej(db: D1Database, n: NytFund): Promise<number> {
-  const { url, platform } = laesLink(String(n.url ?? ''))
+  const egne = await db.prepare('SELECT id,vaert FROM platforme WHERE egen=1').all<{ id: string; vaert: string | null }>()
+  const { url, platform } = laesLink(String(n.url ?? ''), egne.results)
   const findes = await db.prepare('SELECT id FROM fund WHERE platform_id=? AND ekstern_id=?').bind(platform, url).first<number>('id')
   if (findes) throw new Brugerfejl('Du har allerede gemt det opslag.', 'findes', 409, { id: findes })
   const t = kort(n.tekst, 20000), o = kort(n.overskrift, 300), a = kort(n.afsender, 200), fo = kort(n.forum, 200), nu = nuIso()

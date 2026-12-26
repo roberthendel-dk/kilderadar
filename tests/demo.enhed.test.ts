@@ -33,3 +33,13 @@ it('kan fortryde', async () => {
   await l.gendan(foer)
   expect((await l.fund({ visning: 'alle', filter: 'ulaeste' })).fund.map(x => x.id)).toEqual(f.map(x => x.id))
 })
+it('har en runde, personer og egne platforme', async () => {
+  let l = await startDemo(); const k = (await l.kilder()).kilder.find(k => !k.idag)!
+  const g = await l.gennemgaa(k.id, 'gennemgaaet'); l = await startDemo()
+  expect((await l.kilder()).kilder.find(x => x.id === k.id)!.idag).toBe('gennemgaaet')
+  await l.fortrydGennemgang(g.id, g.foer); expect((await l.kilder()).kilder.find(x => x.id === k.id)).toEqual(k)
+  const p = (await l.personer())[0]; await l.retPerson(p.id, { navn: 'Ny', profiler: [...p.profiler.map(x => x.url), 'https://x.com/a'] })
+  expect((await l.personer()).find(x => x.navn === 'Ny')!.profiler).toHaveLength(p.profiler.length + 1)
+  const id = await l.nyPlatform({ navn: 'Threads', vaert: 'threads.com' }); await l.tilfoej({ url: 'https://threads.com/a' })
+  await expect(l.sletPlatform(id)).rejects.toThrow(); expect(net).not.toHaveBeenCalled()
+})

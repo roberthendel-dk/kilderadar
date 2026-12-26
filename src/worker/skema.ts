@@ -1,3 +1,5 @@
+import { PLATFORMTYPER } from '../faelles/platforme'
+
 /**
  * Databasens opbygning. Hver migrering kører præcis én gang, i én samlet transaktion.
  * Ret aldrig i en migrering, der er udgivet. Tilføj en ny.
@@ -50,6 +52,14 @@ export const MIGRERINGER: string[][] = [[
   `CREATE TABLE push_abonnementer(endpoint TEXT PRIMARY KEY,enhed TEXT,oprettet TEXT NOT NULL)`,
   `CREATE TABLE indstillinger(noegle TEXT PRIMARY KEY,vaerdi TEXT NOT NULL) WITHOUT ROWID`,
   `INSERT INTO platforme(id,navn,sortering) VALUES('bluesky','Bluesky',1),('facebook','Facebook',2),('instagram','Instagram',3),('tiktok','TikTok',4),('linkedin','LinkedIn',5),('x','X',6),('youtube','YouTube',7),('reddit','Reddit',8),('web','Anden webside',9)`,
+], [
+  // Fase 2: den manuelle runde
+  `ALTER TABLE platforme ADD COLUMN vaert TEXT`,
+  `CREATE INDEX gennemgange_kilde ON gennemgange(kilde_id,resultat,tidspunkt DESC)`,
+  ...Object.entries(PLATFORMTYPER).flatMap(([id, [s, ...typer]]) => [
+    ...(s ? [`UPDATE platforme SET soegeskabelon='${s}' WHERE id='${id}'`] : []),
+    `INSERT INTO kildetyper(platform_id,navn) VALUES${typer.map(t => `('${id}','${t}')`).join(',')}`,
+  ]),
 ]]
 
 let klar: Promise<void> | null = null

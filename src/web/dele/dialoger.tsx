@@ -1,29 +1,31 @@
-import { useState, type ReactNode } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
 import { X } from 'lucide-react'
 import { Brugerfejl, type NytFund } from '../../faelles/typer'
-import { laesLink, PLATFORMNAVN } from '../../faelles/link'
+import { laesLink } from '../../faelles/link'
 import type { Lager } from '../lager/lager'
 import { Ikon, Maerke } from './basis'
+import { Platforme } from './platforme'
 
 /** Fokus på selve vinduet. Lå det på luk-knappen, ville Esc først lukke knappens værktøjstip. */
 export const fokusVindue = (e: Event) => { e.preventDefault(); (e.target as HTMLElement).focus() }
 
-export function Vindue({ titel, luk, children }: { titel: string; luk(): void; children: ReactNode }) {
+export function Vindue({ titel, luk, bred, children }: { titel: string; luk(): void; bred?: boolean; children: ReactNode }) {
   return (
     <Dialog.Root open onOpenChange={o => !o && luk()}><Dialog.Portal><Dialog.Overlay className="slor !z-50" />
-      <Dialog.Content className="dialog" aria-describedby={undefined} onOpenAutoFocus={fokusVindue}>
+      <Dialog.Content className={`dialog ${bred ? '!w-[min(720px,calc(100%-24px))]' : ''}`} aria-describedby={undefined} onOpenAutoFocus={fokusVindue}>
         <div className="-mr-2 -mt-2 mb-3 flex items-center justify-between"><Dialog.Title className="text-[22px] font-bold tracking-[-0.022em]">{titel}</Dialog.Title><Dialog.Close asChild><Ikon t="Luk"><X size={19} /></Ikon></Dialog.Close></div>
         {children}
       </Dialog.Content></Dialog.Portal></Dialog.Root>
   )
 }
 
-export function NytOpslag({ lager, luk, gemt }: { lager: Lager; luk(): void; gemt(id: number, fandtes: boolean): void }) {
-  const [n, setN] = useState<NytFund>({ url: '' }), [fejl, setFejl] = useState(''), [i, setI] = useState(false)
+export function NytOpslag({ lager, forum, luk, gemt }: { lager: Lager; forum?: string; luk(): void; gemt(id: number, fandtes: boolean): void }) {
+  const platforme = useContext(Platforme)
+  const [n, setN] = useState<NytFund>({ url: '', forum }), [fejl, setFejl] = useState(''), [i, setI] = useState(false)
   const s = (k: keyof NytFund) => ({ value: n[k] ?? '', onChange: (e: { target: { value: string } }) => { setN({ ...n, [k]: e.target.value }); setFejl('') } })
   let p: string | null = null
-  try { if (/\.[a-z]{2}/i.test(n.url)) p = laesLink(n.url).platform } catch {}
+  try { if (/\.[a-z]{2}/i.test(n.url)) p = laesLink(n.url, platforme.filter(p => p.egen)).platform } catch {}
   return (
     <Vindue titel="Gem et opslag" luk={luk}>
       <form className="grid gap-4" onSubmit={async e => {
@@ -35,7 +37,7 @@ export function NytOpslag({ lager, luk, gemt }: { lager: Lager; luk(): void; gem
       }}>
         <div><label htmlFor="n-url" className="mb-1 block font-semibold">Link til opslaget</label>
           <input id="n-url" className="ind" autoFocus inputMode="url" autoCapitalize="off" spellCheck={false} placeholder="https://" aria-invalid={!!fejl} aria-describedby="n-info" {...s('url')} />
-          <p id="n-info" className={`mt-1.5 flex min-h-7 items-center gap-2 text-[13px] ${fejl ? 'text-fejl' : 'text-dim'}`} role={fejl ? 'alert' : undefined}>{fejl || (p ? <><Maerke p={p} />{PLATFORMNAVN[p]}</> : 'Kilderadar henter ikke opslaget. Skriv selv det, du vil huske.')}</p></div>
+          <p id="n-info" className={`mt-1.5 flex min-h-7 items-center gap-2 text-[13px] ${fejl ? 'text-fejl' : 'text-dim'}`} role={fejl ? 'alert' : undefined}>{fejl || (p ? <><Maerke p={p} />{platforme.find(x => x.id === p)?.navn}</> : 'Kilderadar henter ikke opslaget. Skriv selv det, du vil huske.')}</p></div>
         <div><label htmlFor="n-o" className="mb-1 block font-semibold">Overskrift</label><input id="n-o" className="ind" maxLength={300} {...s('overskrift')} /></div>
         <div><label htmlFor="n-t" className="mb-1 block font-semibold">Tekst fra opslaget</label><textarea id="n-t" className="ind" maxLength={20000} {...s('tekst')} /></div>
         <div className="grid gap-4 sm:grid-cols-2">

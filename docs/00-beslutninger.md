@@ -43,6 +43,11 @@ Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. decembe
 - **B-18 "Gem et opslag" er rykket frem fra fase 2 til fase 1.** Ellers kunne den rigtige database ikke afprøves af brugeren.
 - **B-19 Kun det byggede vises.** Scan nu, runden, genveje, forbrug, integrationer, statistik og redigering af søgeprofiler dukker op i de faser, hvor de bliver bygget.
 - **B-20 Publiceret, irrelevant og arkiveret ligger i Arkiv** og ikke i det daglige feed. Søgning finder dem stadig.
+- **B-22 "Spring over" lægger kilden til i morgen.** Den tæller ikke som set, og forsinkelsen regnes fortsat fra sidste gang, kilden blev set.
+- **B-23 Egne opslag tæller ikke som "nye fund".** Tallet er forbeholdt det, appen selv finder. Indtil fase 3 vil det derfor være 0.
+- **B-24 Navneformer og flertydige navne** på personer vises først i fase 3, hvor navnene bruges som søgeord.
+- **B-25 Søgeadresserne til platformene kan rettes i appen.** De er ikke officielt dokumenteret og kan ændre sig.
+- **B-26 www beholdes på ukendte websider,** fordi nogle sider ikke virker uden.
 - **B-21 Noter er ikke krypteret i databasen.** Det står i appen under Indstillinger.
 
 ## Konflikter i kravene, og hvordan de er løst

@@ -1,6 +1,7 @@
 import { Brugerfejl } from '../faelles/typer'
 import { erLoggetInd, facit, login, logUd, type Env } from './login'
 import * as F from './fund'
+import * as K from './kilder'
 import { sikrSkema } from './skema'
 
 const HOVEDER = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' }
@@ -41,6 +42,21 @@ async function rute(r: Request, env: Env): Promise<Response> {
   if (er('POST', 'noter')) { const b = await krop(r); return svar(await F.nyNote(db, Number(b.fund) || 0, b.tekst), 201) }
   if (er('PUT', 'noter', '#')) return svar(await F.retNote(db, +sti[1], (await krop(r)).tekst))
   if (er('DELETE', 'noter', '#')) { await F.sletNote(db, +sti[1]); return svar({ ok: true }) }
+  if (er('GET', 'kilder')) return svar(await K.hentKilder(db))
+  if (er('POST', 'kilder')) return svar(await K.nyeKilder(db, (await krop(r)).kilder), 201)
+  if (er('PUT', 'kilder', '#')) { await K.retKilde(db, +sti[1], await krop(r)); return svar({ ok: true }) }
+  if (er('DELETE', 'kilder', '#')) { await K.sletKilde(db, +sti[1]); return svar({ ok: true }) }
+  if (er('POST', 'gennemgang', '#')) return svar(await K.gennemgaa(db, +sti[1], (await krop(r)).resultat), 201)
+  if (er('DELETE', 'gennemgang', '#')) { await K.fortrydGennemgang(db, +sti[1], (await krop(r)).foer); return svar({ ok: true }) }
+  if (er('POST', 'platforme')) return svar({ id: await K.nyPlatform(db, await krop(r)) }, 201)
+  if (sti[0] === 'platforme' && sti.length === 2 && /^[a-z0-9]{1,20}$/.test(sti[1])) {
+    if (m === 'PUT') { await K.retPlatform(db, sti[1], await krop(r)); return svar({ ok: true }) }
+    if (m === 'DELETE') { await K.sletPlatform(db, sti[1]); return svar({ ok: true }) }
+  }
+  if (er('GET', 'personer')) return svar(await K.hentPersoner(db))
+  if (er('POST', 'personer')) return svar(await K.nyePersoner(db, (await krop(r)).personer), 201)
+  if (er('PUT', 'personer', '#')) { await K.retPerson(db, +sti[1], await krop(r)); return svar({ ok: true }) }
+  if (er('DELETE', 'personer', '#')) { await K.sletPerson(db, +sti[1]); return svar({ ok: true }) }
   if (er('GET', 'indstillinger')) return svar({ navn: (await db.prepare(`SELECT vaerdi FROM indstillinger WHERE noegle='navn'`).first<string>('vaerdi')) ?? 'Robert' })
   if (er('PUT', 'indstillinger')) {
     const n = String((await krop(r)).navn ?? '').trim().slice(0, 60)

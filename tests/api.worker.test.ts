@@ -2,6 +2,8 @@ import { env, SELF } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MIGRERINGER, migrer } from '../src/worker/skema'
 import { besoeg, hentFund } from '../src/worker/fund'
+import { gennemgaa, hentKilder, hentPlatforme } from '../src/worker/kilder'
+import { DEMOPLATFORME } from '../src/web/lager/demodata'
 import { passer, sorter } from '../src/faelles/filter'
 import { lavDemo, DEMOPROFILER } from '../src/web/lager/demodata'
 import { normaliser } from '../src/faelles/tekst'
@@ -17,7 +19,7 @@ const ind = async () => { const { r } = await kald('POST', 'login', { noegle: 'k
 
 beforeEach(async () => {
   cookie = ''; await migrer(db)
-  await db.batch(['sessioner', 'loginforsoeg', 'noter', 'fund_tags', 'tags', 'fund_match', 'arbejde', 'fund', 'soegeprofiler', 'indstillinger'].map(t => db.prepare('DELETE FROM ' + t)))
+  await db.batch(['gennemgange', 'manuelle_kilder', 'person_profiler', 'personer', 'sessioner', 'loginforsoeg', 'noter', 'fund_tags', 'tags', 'fund_match', 'arbejde', 'fund', 'soegeprofiler', 'indstillinger'].map(t => db.prepare('DELETE FROM ' + t)).concat(db.prepare('DELETE FROM platforme WHERE egen=1')))
 })
 
 describe('skema', () => {
@@ -30,7 +32,7 @@ describe('skema', () => {
 
 describe('adgang', () => {
   it('kræver login til alt undtagen session og login', async () => {
-    for (const [m, s] of [['GET', 'fund'], ['GET', 'fund/1'], ['GET', 'overblik'], ['GET', 'indstillinger'], ['PATCH', 'fund'], ['POST', 'fund'], ['POST', 'noter'], ['PUT', 'tags/1'], ['DELETE', 'noter/1'], ['POST', 'logud'], ['GET', 'findesikke']]) expect((await kald(m, s)).s, `${m} ${s}`).toBe(401)
+    for (const [m, s] of [['GET', 'fund'], ['GET', 'fund/1'], ['GET', 'overblik'], ['GET', 'indstillinger'], ['GET', 'kilder'], ['POST', 'kilder'], ['DELETE', 'kilder/1'], ['POST', 'gennemgang/1'], ['GET', 'personer'], ['POST', 'personer'], ['PUT', 'platforme/web'], ['PATCH', 'fund'], ['POST', 'fund'], ['POST', 'noter'], ['PUT', 'tags/1'], ['DELETE', 'noter/1'], ['POST', 'logud'], ['GET', 'findesikke']]) expect((await kald(m, s)).s, `${m} ${s}`).toBe(401)
     expect((await kald('GET', 'session')).j).toEqual({ tilstand: 'ude' })
   })
   it('logger ind med sikker cookie og ud igen', async () => {
@@ -125,6 +127,71 @@ describe('fund', () => {
     await besoeg(db, t(0)); await besoeg(db, t(20)); expect(await v()).toBe(null)
     await besoeg(db, t(59)); expect(await v()).toBe(t(20).toISOString())
     await besoeg(db, t(61)); expect(await v()).toBe(t(20).toISOString())
+  })
+})
+
+describe('kilder', () => {
+  beforeEach(ind)
+  const type = async (p: string, n: string) => (await hentPlatforme(db)).find(x => x.id === p)!.typer.find(t => t.navn === n)!.id
+  const ny = async (x = {}) => { const t = await type('facebook', 'Gruppe'); return kald('POST', 'kilder', { kilder: [{ navn: 'Os', url: 'https://facebook.com/groups/1', typeId: t, hyppighed: 7, ...x }] }) }
+  const foerste = async (nu?: Date) => (await hentKilder(db, nu)).kilder[0]
+  it('server og demo har samme platforme, typer og søgeadresser', async () => {
+    const u = (l: any[]) => l.map(p => [p.id, p.navn, p.soegeskabelon, p.typer.map((t: any) => t.navn)])
+    expect(u(DEMOPLATFORME)).toEqual(u(await hentPlatforme(db)))
+  })
+  it('opretter, springer dubletter over og afviser det ugyldige', async () => {
+    expect((await ny()).j).toEqual({ oprettet: 1, fandtes: 0 })
+    expect((await ny({ url: 'https://m.facebook.com/groups/1/?ref=x' })).j).toEqual({ oprettet: 0, fandtes: 1 })
+    expect((await ny({ navn: ' ' })).s).toBe(400)
+    expect((await ny({ url: 'javascript:1' })).s).toBe(400)
+    expect((await ny({ url: 'https://a.dk/2', typeId: 99999 })).s).toBe(400)
+    expect(await foerste()).toMatchObject({ platform: 'facebook', type: 'Gruppe', hyppighed: 7, aktiv: true, sidst: null, idag: null })
+  })
+  it('bliver ikke set af at blive åbnet, men af at blive markeret, og det kan fortrydes', async () => {
+    await ny(); const k = await foerste()
+    const g = (await kald('POST', 'gennemgang/' + k.id, { resultat: 'gennemgaaet' })).j
+    const e = await foerste(); expect(e.idag).toBe('gennemgaaet'); expect(e.naeste > k.naeste).toBe(true)
+    await kald('DELETE', 'gennemgang/' + g.id, { foer: g.foer })
+    expect(await foerste()).toEqual(k)
+    expect((await kald('POST', 'gennemgang/' + k.id, { resultat: 'x' })).s).toBe(400)
+  })
+  it('skifter dag ved dansk midnat', async () => {
+    await ny({ hyppighed: 1 }); const { id } = await foerste()
+    await gennemgaa(db, id, 'gennemgaaet', new Date('2026-12-26T22:59:00Z')) // 23.59
+    expect((await foerste(new Date('2026-12-26T22:59:30Z')))).toMatchObject({ idag: 'gennemgaaet', naeste: '2026-12-27' })
+    expect((await foerste(new Date('2026-12-26T23:01:00Z'))).idag).toBe(null)
+  })
+  it('springer over til i morgen uden at tælle som set', async () => {
+    await ny(); const { id } = await foerste(), nu = new Date('2026-12-26T08:00:00Z')
+    await gennemgaa(db, id, 'sprunget_over', nu)
+    expect(await foerste(nu)).toMatchObject({ idag: 'sprunget_over', sidst: null, naeste: '2026-12-27' })
+  })
+  it('regner ny dag, når hyppigheden ændres, men ikke ellers', async () => {
+    await ny(); let k = await foerste(); await kald('POST', 'gennemgang/' + k.id, { resultat: 'gennemgaaet' }); const n = (await foerste()).naeste
+    await kald('PUT', 'kilder/' + k.id, { ...k, navn: 'Nyt navn' }); k = await foerste(); expect([k.navn, k.naeste]).toEqual(['Nyt navn', n])
+    await kald('PUT', 'kilder/' + k.id, { ...k, hyppighed: 1 }); expect((await foerste()).naeste < n).toBe(true)
+  })
+  it('styrer egne platforme og beskytter dem, der er i brug', async () => {
+    const id = (await kald('POST', 'platforme', { navn: 'Threads', vaert: 'threads.com', soegeskabelon: 'https://threads.com/search?q={q}' })).j.id
+    expect((await kald('POST', 'fund', { url: 'https://www.threads.com/@a/post/1' })).s).toBe(201)
+    expect((await kald('GET', 'fund')).j.fund[0].platform).toBe(id)
+    expect((await kald('DELETE', 'platforme/' + id)).s).toBe(409)
+    await kald('PUT', 'platforme/facebook', { navn: 'Kapret', farve: '#000000', soegeskabelon: 'https://facebook.com/s?q={q}' })
+    expect((await hentPlatforme(db)).find(p => p.id === 'facebook')).toMatchObject({ navn: 'Facebook', farve: null, soegeskabelon: 'https://facebook.com/s?q={q}' })
+    await kald('DELETE', 'platforme/facebook'); expect((await hentPlatforme(db)).some(p => p.id === 'facebook')).toBe(true)
+  })
+  it('gemmer personer, og profiler på runden overlever, at personen slettes', async () => {
+    const [id] = (await kald('POST', 'personer', { personer: [{ navn: 'Test Person', parti: 'P', kommune: 'Faxe', profiler: ['https://facebook.com/tp', 'https://x.com/tp'] }] })).j
+    let p = (await kald('GET', 'personer')).j[0]; expect(p.profiler.map((x: any) => x.platform).sort()).toEqual(['facebook', 'x'])
+    const pr = p.profiler.find((x: any) => x.platform === 'x')
+    await kald('POST', 'kilder', { kilder: [{ navn: 'TP', url: pr.url, typeId: await type('x', 'Profil'), personProfilId: pr.id }] })
+    p = (await kald('GET', 'personer')).j[0]; expect(p.profiler.find((x: any) => x.platform === 'x').paaRunden).toBe(true)
+    await kald('PUT', 'personer/' + id, { ...p, navn: 'Nyt', profiler: ['https://x.com/tp'] }); p = (await kald('GET', 'personer')).j[0]; expect([p.navn, p.profiler.length, p.profiler[0].id]).toEqual(['Nyt', 1, pr.id])
+    await kald('DELETE', 'personer/' + id); expect(await foerste()).toMatchObject({ navn: 'TP', personProfilId: null })
+  })
+  it('tæller ikke egne opslag som nye fund', async () => {
+    await kald('POST', 'fund', { url: 'https://a.dk/1' })
+    expect((await kald('GET', 'overblik')).j).toMatchObject({ nye: 0, doegn: 1 })
   })
 })
 

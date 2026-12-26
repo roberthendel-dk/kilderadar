@@ -2,14 +2,14 @@ import { Tooltip } from 'radix-ui'
 import { Globe } from 'lucide-react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import type { Fund } from '../../faelles/typer'
-import { PLATFORMNAVN } from '../../faelles/link'
 import { MAERKER } from './maerker'
+import { usePlatform } from './platforme'
 
 export function Maerke({ p, stor }: { p: string; stor?: boolean }) {
-  const m = MAERKER[p], s = stor ? 34 : 28
+  const m = MAERKER[p], { navn, farve } = usePlatform(p), s = stor ? 34 : 28
   return (
-    <span className="grid flex-none place-items-center rounded-[9px] text-white" style={{ width: s, height: s, background: m?.farve ?? '#5C5D73' }} title={PLATFORMNAVN[p] ?? p}>
-      {m ? <svg viewBox={m.boks} width="15" height="15" fill="currentColor" aria-hidden><path d={m.d} /></svg> : <Globe size={15} aria-hidden />}
+    <span className="grid flex-none place-items-center rounded-[9px] text-white" style={{ width: s, height: s, background: farve }} title={navn}>
+      {m ? <svg viewBox={m.boks} width="15" height="15" fill="currentColor" aria-hidden><path d={m.d} /></svg> : p === 'web' ? <Globe size={15} aria-hidden /> : <b className="text-[14px] font-bold leading-none" aria-hidden>{navn[0]?.toUpperCase()}</b>}
     </span>
   )
 }

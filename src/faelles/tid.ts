@@ -28,3 +28,11 @@ export function hilsen(nu = new Date()): string {
   const t = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(nu))
   return t < 5 ? 'Godnat' : t < 10 ? 'Godmorgen' : t < 12 ? 'God formiddag' : t < 18 ? 'God eftermiddag' : 'Godaften'
 }
+
+/** Det UTC-tidspunkt, hvor en dansk dag begynder. Virker også på dage med skift til sommertid */
+export function dagStart(iso: string): string {
+  const nat = Date.parse(iso + 'T00:00:00Z')
+  for (const t of [2, 1, 0]) if (dag(new Date(nat - t * 36e5)) === iso) return new Date(nat - t * 36e5).toISOString()
+  return new Date(nat).toISOString()
+}
+export const dageMellem = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5)

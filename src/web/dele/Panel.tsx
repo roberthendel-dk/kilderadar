@@ -7,7 +7,7 @@ import { visTid } from '../../faelles/tid'
 import type { Lager } from '../lager/lager'
 import { Ikon, Maerke, Radar } from './basis'
 import { fokusVindue } from './dialoger'
-import { Etiketter, Fremhaevet, SCOREHJAELP, Ud } from './Kort'
+import { Afsender, Etiketter, Fremhaevet, SCOREHJAELP, Ud } from './Kort'
 
 interface Props {
   id: number; startNote: boolean; lager: Lager; profiler: Profil[]
@@ -53,7 +53,7 @@ export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopi
               <div className="flex items-center gap-2.5 text-[13px] text-dim">
                 <Maerke p={f.platform} stor />
                 <div className="leading-[1.4]">
-                  {f.afsenderUrl && !f.slettet ? <Ud href={f.afsenderUrl} demo={demolink} className="inline text-[14px] font-semibold text-ink underline-offset-2 hover:underline">{f.afsenderNavn}</Ud> : <strong className="text-[14px] font-semibold text-ink">{f.afsenderNavn ?? 'Ukendt afsender'}</strong>} {f.afsenderHandle}{f.forum && <> i {f.forum}</>}
+                  {f.afsenderUrl && !f.slettet ? <Ud href={f.afsenderUrl} demo={demolink} className="inline text-[14px] font-semibold text-ink underline-offset-2 hover:underline">{f.afsenderNavn}</Ud> : <strong className="text-[14px] font-semibold text-ink"><Afsender f={f} /></strong>} {f.afsenderHandle}{f.forum && f.afsenderNavn && <> i {f.forum}</>}
                   <br />{f.offentliggjort ? `Opslået ${visTid(f.offentliggjort)}, ` : ''}{f.manuel ? 'gemt' : 'fundet'} {visTid(f.registreret)}
                 </div>
               </div>

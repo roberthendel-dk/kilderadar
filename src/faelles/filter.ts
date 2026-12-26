@@ -5,7 +5,7 @@ import { normaliser } from './tekst'
 export function passer(f: Fund, noter: Note[], s: Spoergsmaal, siden: string, nu: Date): boolean {
   const ark = ARKIVSTATUS.includes(f.status)
   if (s.visning === 'arkiv' ? !ark : s.visning !== 'soeg' && s.visning !== 'gemte' && ark) return false
-  if (s.visning === 'nye' && !(f.registreret > siden)) return false
+  if (s.visning === 'nye' && (f.manuel || !(f.registreret > siden))) return false
   if (s.visning === 'doegn' && !(f.registreret > new Date(+nu - 864e5).toISOString())) return false
   if (s.visning === 'gemte' && !f.gemt) return false
   if (s.visning === 'opfoelgning' && f.status !== 'opfoelgning') return false
