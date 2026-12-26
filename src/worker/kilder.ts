@@ -94,18 +94,19 @@ export async function sletPlatform(db: D1Database, id: string) {
 }
 
 export async function hentPersoner(db: D1Database): Promise<Person[]> {
-  const r = await db.prepare(`SELECT p.id,p.navn,p.rolle,p.parti,p.kommune,(SELECT json_group_array(json_object('id',x.id,'url',x.url,'platform',x.platform_id,'paaRunden',EXISTS(SELECT 1 FROM manuelle_kilder k WHERE k.url=x.url))) FROM person_profiler x WHERE x.person_id=p.id) profiler FROM personer p ORDER BY p.navn COLLATE NOCASE`).all<R>()
-  return r.results.map(p => ({ ...p, profiler: JSON.parse(p.profiler).map((x: R) => ({ ...x, paaRunden: !!x.paaRunden })) }) as Person)
+  const r = await db.prepare(`SELECT p.id,p.navn,p.rolle,p.parti,p.kommune,p.navneformer,p.flertydigt,p.aktiv,(SELECT json_group_array(json_object('id',x.id,'url',x.url,'platform',x.platform_id,'paaRunden',EXISTS(SELECT 1 FROM manuelle_kilder k WHERE k.url=x.url),'foelg',(SELECT CASE o.kun_match WHEN 1 THEN 'match' ELSE 'alt' END FROM overvaagede_konti o WHERE o.person_profil_id=x.id AND o.tilstand='foelg'))) FROM person_profiler x WHERE x.person_id=p.id) profiler FROM personer p ORDER BY p.navn COLLATE NOCASE`).all<R>()
+  return r.results.map(p => ({ ...p, flertydigt: !!p.flertydigt, aktiv: !!p.aktiv, navneformer: p.navneformer ? JSON.parse(p.navneformer) : [], profiler: JSON.parse(p.profiler).map((x: R) => ({ ...x, paaRunden: !!x.paaRunden, foelg: x.foelg ?? 'nej' })) }) as Person)
 }
 const laesPerson = (p: PersonInd) => {
   const navn = kort(p?.navn, 120)
   if (!navn) throw new Brugerfejl('Personen mangler et navn.')
-  return [navn, kort(p.rolle, 120), kort(p.parti, 80), kort(p.kommune, 80)]
+  const former = (Array.isArray(p.navneformer) ? p.navneformer : []).map(n => kort(n, 120)).filter(n => n && n !== navn).slice(0, 5)
+  return [navn, kort(p.rolle, 120), kort(p.parti, 80), kort(p.kommune, 80), JSON.stringify(former), p.flertydigt ? 1 : 0, p.aktiv === false ? 0 : 1]
 }
 export async function nyePersoner(db: D1Database, l: unknown): Promise<number[]> {
   if (!Array.isArray(l) || !l.length || l.length > 200) throw new Brugerfejl('Tilføj mellem 1 og 200 personer ad gangen.')
   const e = await egne(db), klar = l.map((p: PersonInd) => ({ v: laesPerson(p), pr: (p.profiler ?? []).slice(0, 20).map(u => laesLink(String(u), e)) }))
-  const r = await db.batch<{ id: number }>(klar.map(k => db.prepare('INSERT INTO personer(navn,rolle,parti,kommune) VALUES(?,?,?,?) RETURNING id').bind(...k.v)))
+  const r = await db.batch<{ id: number }>(klar.map(k => db.prepare('INSERT INTO personer(navn,rolle,parti,kommune,navneformer,flertydigt,aktiv) VALUES(?,?,?,?,?,?,?) RETURNING id').bind(...k.v)))
   const ider = r.map(x => x.results[0].id)
   const pr = klar.flatMap((k, i) => k.pr.map(x => db.prepare('INSERT OR IGNORE INTO person_profiler(person_id,platform_id,url) VALUES(?,?,?)').bind(ider[i], x.platform, x.url)))
   if (pr.length) await db.batch(pr)
@@ -114,7 +115,7 @@ export async function nyePersoner(db: D1Database, l: unknown): Promise<number[]>
 export async function retPerson(db: D1Database, id: number, p: PersonInd) {
   const v = laesPerson(p), e = await egne(db), pr = (p.profiler ?? []).slice(0, 20).map(u => laesLink(String(u), e))
   const r = await db.batch([
-    db.prepare('UPDATE personer SET navn=?,rolle=?,parti=?,kommune=? WHERE id=?').bind(...v, id),
+    db.prepare('UPDATE personer SET navn=?,rolle=?,parti=?,kommune=?,navneformer=?,flertydigt=?,aktiv=? WHERE id=?').bind(...v, id),
     db.prepare('DELETE FROM person_profiler WHERE person_id=? AND url NOT IN(SELECT value FROM json_each(?))').bind(id, JSON.stringify(pr.map(x => x.url))),
     ...pr.map(x => db.prepare('INSERT OR IGNORE INTO person_profiler(person_id,platform_id,url) SELECT id,?2,?3 FROM personer WHERE id=?1').bind(id, x.platform, x.url)),
   ])

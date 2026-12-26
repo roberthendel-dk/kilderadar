@@ -29,7 +29,7 @@ export function fremhaev(tekst: string, ord: string[]): { t: string; m: boolean 
       const n = s.split(/\s+/).length
       const kandidat = normaliser(dele.slice(i, i + n * 2 - 1).join('')).replace(/\s+/g, ' ')
       const stamme = ord.some(o => o.endsWith('*') && normaliser(o.slice(0, -1)) === s)
-      if (kandidat === s || (stamme && kandidat.startsWith(s))) laengde = Math.max(laengde, n * 2 - 1)
+      if (kandidat === s || kandidat === s + 's' || (stamme && kandidat.startsWith(s))) laengde = Math.max(laengde, n * 2 - 1)
     }
     if (laengde) { skub(dele.slice(i, i + laengde).join(''), true); i += laengde - 1 } else skub(dele[i], false)
   }

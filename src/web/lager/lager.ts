@@ -1,4 +1,4 @@
-import type { Aendring, Detalje, Foer, Indstillinger, KildeInd, Kildeside, Note, Person, PersonInd, PlatformInd, Resultat, NytFund, Overblik, Side, Spoergsmaal } from '../../faelles/typer'
+import type { Aendring, Detalje, Foer, Indstillinger, Integration, KildeInd, Kildeside, Note, Person, PersonInd, PlatformInd, Proeve, ProfilFuld, ProfilInd, Relevans, Resultat, NytFund, Overblik, Side, Spoergsmaal, Trin } from '../../faelles/typer'
 
 /** Alt, hvad brugerfladen må gøre med data. Findes i to udgaver: serveren og demoen. */
 export interface Lager {
@@ -28,6 +28,22 @@ export interface Lager {
   nyePersoner(l: PersonInd[]): Promise<number[]>
   retPerson(id: number, p: PersonInd): Promise<void>
   sletPerson(id: number): Promise<void>
+  slet(ider: number[]): Promise<void>
+  profiler(): Promise<ProfilFuld[]>
+  gemProfil(id: number | null, p: ProfilInd): Promise<void>
+  sletProfil(id: number): Promise<void>
+  proeve(): Promise<Proeve[]>
+  relevans(): Promise<Relevans>
+  gemRelevans(r: Relevans | { nulstil: true }): Promise<Relevans>
+  /** Vurderer en håndfuld fund på ny. Returnerer, hvor mange der mangler */
+  omregn(): Promise<number>
+  integration(): Promise<Integration>
+  gemIntegration(i: { paaPause?: boolean; oprydning?: Partial<Integration['oprydning']> }): Promise<void>
+  testBluesky(): Promise<{ konto: string; antal: number }>
+  startScan(): Promise<{ antal: number }>
+  scanTrin(): Promise<Trin>
+  ignorer(fund: number): Promise<void>
+  fjernIgnorer(id: number): Promise<void>
   indstillinger(): Promise<Indstillinger>
   gemIndstillinger(i: Indstillinger): Promise<Indstillinger>
 }

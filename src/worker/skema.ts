@@ -1,4 +1,7 @@
 import { PLATFORMTYPER } from '../faelles/platforme'
+import { STANDARDINSTITUTION, STANDARDPROFILER, STANDARDSIGNAL, STANDARDVAEGTE } from '../faelles/standard'
+
+const q = (s: string) => `'${s.replaceAll("'", "''")}'`
 
 /**
  * Databasens opbygning. Hver migrering kører præcis én gang, i én samlet transaktion.
@@ -60,6 +63,26 @@ export const MIGRERINGER: string[][] = [[
     ...(s ? [`UPDATE platforme SET soegeskabelon='${s}' WHERE id='${id}'`] : []),
     `INSERT INTO kildetyper(platform_id,navn) VALUES${typer.map(t => `('${id}','${t}')`).join(',')}`,
   ]),
+], [
+  // Fase 3: automatisk scanning
+  `ALTER TABLE soegeprofiler ADD COLUMN er_sted INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE soegeprofiler ADD COLUMN steder_fra TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE scanningskoe ADD COLUMN interval_min INTEGER NOT NULL DEFAULT 15`,
+  `ALTER TABLE fund ADD COLUMN link_titel TEXT`,
+  `ALTER TABLE fund ADD COLUMN link_url TEXT`,
+  `ALTER TABLE fund ADD COLUMN mangler INTEGER NOT NULL DEFAULT 0`,
+  `CREATE INDEX fund_opdateret ON fund(opdateret) WHERE manuel=0 AND slettet_hos_kilden IS NULL`,
+  `CREATE UNIQUE INDEX konti_unik ON overvaagede_konti(ekstern_id)`,
+  `CREATE TABLE fund_person(fund_id INTEGER REFERENCES fund(id) ON DELETE CASCADE,person_id INTEGER REFERENCES personer(id) ON DELETE CASCADE,PRIMARY KEY(fund_id,person_id)) WITHOUT ROWID`,
+  `CREATE INDEX fund_person_person ON fund_person(person_id)`,
+  ...STANDARDPROFILER.flatMap(p => [
+    `INSERT INTO soegeprofiler(id,navn,beskrivelse,farve,er_sted,steder_fra,sortering) VALUES(${p.id},${q(p.navn)},${q(p.beskrivelse!)},'${p.farve}',${+p.erSted},'${JSON.stringify(p.stederFra)}',${p.id})`,
+    `INSERT INTO noegleord(profil_id,ord,rolle,match,flertydigt,undtagelser) VALUES${p.ord.map(o => `(${p.id},${q(o.ord)},'${o.rolle}','${o.match}',${+!!o.flertydigt},${q(JSON.stringify(o.undtagelser ?? []))})`).join(',')}`,
+  ]),
+  ...([['signal', STANDARDSIGNAL], ['institution', STANDARDINSTITUTION]] as const).map(([k, l]) => `INSERT INTO scoreregler(kategori,ord,match,undtagelser) VALUES${l.map(o => `('${k}',${q(o.ord)},'${o.match}',${q(JSON.stringify(o.undtagelser ?? []))})`).join(',')}`),
+  `INSERT INTO scoreregler(kategori,ord,vaegt) VALUES${Object.entries(STANDARDVAEGTE).map(([k, v]) => `('vaegt','${k}',${v})`).join(',')}`,
+  // Egne opslag fra før fase 3 vurderes også
+  `INSERT INTO scanningskoe(opgave,noegle,naeste) VALUES('omregn','alle','2026-01-01T00:00:00.000Z')`,
 ]]
 
 let klar: Promise<void> | null = null

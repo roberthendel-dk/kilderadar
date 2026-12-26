@@ -1,3 +1,7 @@
 # Kopiér til .dev.vars ved lokal udvikling. På Cloudflare oprettes værdien som "Secret".
 # Dan nøgle og hash på /noegle.html. Selve nøglen må aldrig skrives her.
 ADGANGSNOEGLE_HASH=
+
+# Valgfrit: automatisk scanning af Bluesky. Brug en app-adgangskode, aldrig den almindelige.
+BLUESKY_BRUGER=
+BLUESKY_APP_ADGANGSKODE=

@@ -60,6 +60,8 @@ export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopi
               <Dialog.Title className="mb-2.5 mt-3.5 text-[23px] font-bold leading-[1.22] tracking-[-0.024em]">{titel(f)}</Dialog.Title>
               {f.slettet && <p className="text-dim">Teksten er fjernet her, fordi afsenderen har slettet opslaget. Dine egne noter er bevaret.</p>}
               {f.tekst && f.tekst !== titel(f) && <p className="whitespace-pre-line break-words"><Fremhaevet f={f} t={!f.overskrift && f.tekst.startsWith(titel(f)) ? f.tekst.slice(titel(f).length).trim() : f.tekst} /></p>}
+              {f.billede && <img src={f.billede} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-4 max-h-[320px] w-full rounded-2xl object-cover" onError={e => { e.currentTarget.style.display = 'none' }} />}
+              {f.linkTitel && <p className="mt-3 text-[14px]">Linker til: {f.linkUrl ? <a className="font-semibold underline underline-offset-2" href={f.linkUrl} target="_blank" rel="noopener noreferrer">{f.linkTitel}</a> : f.linkTitel}</p>}
               {!f.slettet && <div className="mt-4 flex flex-wrap gap-2">
                 <Ud href={f.url} demo={demolink} className="kn kn-p"><ExternalLink size={18} />Åbn originalen</Ud>
                 {f.traadUrl && <Ud href={f.traadUrl} demo={demolink} className="kn"><MessagesSquare size={18} />{f.svar === 1 ? 'Se 1 svar' : `Se ${f.svar ?? ''} svar`}</Ud>}
@@ -101,7 +103,7 @@ export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopi
                   <input className="ind !w-auto min-w-[180px] flex-1" value={tag} maxLength={40} enterKeyHint="done" onChange={e => setTag(e.target.value)} placeholder="Skriv et emneord, tryk Enter" aria-label="Nyt emneord" />
                 </form>
               </section>
-              {f.match.length > 0 && <section className="mt-7"><h2 className="mb-3">Søgeprofiler</h2><div className="flex flex-wrap gap-1.5"><Etiketter f={{ ...f, tags: [] }} profiler={profiler} /></div></section>}
+              {(f.match.length > 0 || f.personer.length > 0) && <section className="mt-7"><h2 className="mb-3">Hvorfor det blev fundet</h2><div className="flex flex-wrap gap-1.5"><Etiketter f={{ ...f, tags: [] }} profiler={profiler} /></div></section>}
             </div>
           )}
         </Dialog.Content>

@@ -1,6 +1,6 @@
 # Beslutninger
 
-Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. december 2026.
+Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. december 2026.
 
 ## Kontrollerede forudsætninger
 
@@ -13,7 +13,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. decembe
 | Workers Builds | 3.000 byggeminutter pr. måned, én samtidig bygning | developers.cloudflare.com/workers/ci-cd/builds | Officiel |
 | Bluesky, login | 30 nye logins pr. 5 minutter og 300 pr. dag pr. konto | docs.bsky.app, rate limits | Officiel |
 | Bluesky, kald | 3.000 pr. 5 minutter pr. IP på kontoens server. AppView har ingen offentliggjorte tal | Samme | Officiel |
-| Bluesky, søgning uden login | Flere kilder melder om 403. Officiel endpointside kunne ikke læses | github.com/bluesky-social/bsky-docs/issues/332 | **Skal afprøves i fase 3** |
+| Bluesky, søgning uden login | Flere kilder melder om 403. Officiel endpointside kunne ikke læses | github.com/bluesky-social/bsky-docs/issues/332 | Omgået med B-27. Appen logger altid ind |
 | Bluesky, vilkår | Ingen særskilte regler om automatisk adgang fundet i brugervilkårene | bsky.social/about/support/tos | Officiel, men fuld gennemlæsning udestår |
 | Reddit | Ingen nye API-ansøgninger efter 31. oktober 2026. Resten lukker i marts 2027 | TechRepublic m.fl. | Sekundære, enslydende kilder |
 
@@ -50,6 +50,18 @@ Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. decembe
 - **B-26 www beholdes på ukendte websider,** fordi nogle sider ikke virker uden.
 - **B-21 Noter er ikke krypteret i databasen.** Det står i appen under Indstillinger.
 
+- **B-27 Bluesky bruges med en app-adgangskode.** Appen logger ind på en gratis konto og sender aldrig andet end koder i formatet xxxx-xxxx-xxxx-xxxx. Kontoen bør kun bruges til Kilderadar. Koden ligger som Secret. De midlertidige sessionsnøgler ligger i databasen, så der ikke logges ind på ny hvert minut.
+- **B-28 Steder og emner er to slags profiler.** En emneprofil, fx Skoler og børn, giver kun fund, når opslaget også nævner et sted fra de stedprofiler, den er knyttet til. Derfor koster emneprofiler ingen ekstra søgninger.
+- **B-29 Navne på personer søges én gang i timen.** Steder søges oftere.
+- **B-30 Højst 25 opslag pr. søgning og 30 vurderinger pr. kørsel.** Resten tages i næste minut. Det holder CPU-tiden nede og taber intet, medmindre en enkelt søgning giver over 25 nye opslag mellem to scanninger.
+- **B-31 Et opslag regnes først som slettet, når det mangler to gange i træk.** Derefter tømmes teksten, og noterne bliver.
+- **B-32 Loggen viser kun scanninger med nye fund eller fejl.** Ellers ville den få 1.440 linjer om dagen.
+- **B-33 Oprydning:** Irrelevante fund slettes efter 30 dage og øvrige efter 90 dage. Begge tal kan ændres. Fund med bogmærke, note, emneord eller opfølgningsdato og brugerens egne opslag ryddes aldrig op.
+- **B-34 Fund i arkivet og egne opslag kan slettes for altid,** enkeltvis eller flere ad gangen. Noterne slettes med. Appen husker kun opslagets ID i 180 dage, så scanningen ikke finder det igen. Ønsket af brugeren.
+- **B-35 "Høj aktivitet" kræver mindst 30 fund på 30 dage** at sammenligne med. Før det vises mærket ikke på rigtige fund.
+- **B-36 Mindste aktivitet pr. søgeprofil er udeladt.** Et opslag uden reaktioner kan være den bedste historie. Aktivitet indgår i scoren.
+- **B-37 Notifikationer pr. profil** vises først i fase 5, hvor de bliver bygget.
+
 ## Konflikter i kravene, og hvordan de er løst
 
 | Krav | Problem | Løsning |
@@ -63,9 +75,9 @@ Går forud for prompten og kravspecifikationen. Status efter fase 0, 26. decembe
 ## Risici
 
 1. **Få fund.** Dansk lokalstof på Bluesky kan være sparsomt. Mål antallet af brugbare fund i de første 14 dage efter fase 3, før fase 4 bygges.
-2. **CPU-grænsen.** Skal måles på Cloudflare tidligt i fase 3. Reserveplan: færre søgninger pr. minut.
+2. **CPU-grænsen.** Er ikke målt på Cloudflare endnu. Kan ses under Metrics på Workeren, når scanningen har kørt et døgn. Reserveplan: færre søgninger pr. minut (`PR_MINUT` i `src/faelles/regler.ts`).
 3. **Fælles konto.** Andre Workers på kontoen bruger af samme daglige grænser. Appen kan kun se sit eget forbrug.
-4. **Automatisk oprettelse af databasen** er beskrevet i Cloudflares dokumentation, men er ikke afprøvet på brugerens konto endnu. Reserveplan: Opret databasen `kilderadar` i Cloudflare, og skriv dens ID i `wrangler.jsonc`.
+4. **Automatisk oprettelse af databasen** virker på brugerens konto. Bekræftet i fase 1.
 5. **Sårbarheder i byggeværktøjer.** `npm audit` melder om sharp og undici, som følger med Wrangler. De bruges kun under udvikling og er ikke med i appen.
 
 ## Afklaret med brugeren

@@ -1,5 +1,30 @@
 # Testrapport
 
+## Fase 3, 26. december 2026
+
+Bluesky er afprøvet mod en lokal efterligning, der svarer i samme format. **Der er ikke søgt på det rigtige Bluesky endnu.**
+
+| Nr. | Test | Resultat |
+|---|---|---|
+| 11 | "køb" rammer ikke "København". "lukning*" rammer "lukningstruet" | Bestået |
+| 12 | Næstved, Naestved og NÆSTVED er ens | Bestået |
+| 13 | Flertydige ord med og uden støtteord | Bestået |
+| 14 | Scoren går op i forklaringens tal og er mellem 0 og 100 | Bestået |
+| 15 | Svar fra Bluesky: normalt, tomt, forkert login, udløbet session, 429, nedbrud og ændret format | Bestået mod efterligning |
+| 16 | En afbrudt kørsel hverken taber eller fordobler fund | Bestået |
+| 17 | Pause ved 95 % og genstart næste døgn | Bestået |
+| 18 | Et slettet opslag tømmes, og noten bliver | Bestået |
+| 19b | Hele navnet kræves. Flertydige navne kræver støtteord | Bestået |
+| – | Sletning for altid af ét og flere fund. Scanningen henter dem ikke igen | Bestået |
+| – | HTML i et opslag vises som tekst | Bestået |
+| – | Opgradering fra fase 2 med bevarede data | Bestået i Cloudflares lokale miljø |
+| 28 | 1440, 1024 og 390 px, lys og mørk | Bestået i Chromium |
+| 19 | CPU-tid på Cloudflare | **Ikke gennemført.** Kræver udgivelse |
+| 20 | Søgning på det rigtige Bluesky | **Ikke gennemført.** Kræver brugerens konto |
+| – | Safari, iPhone, Firefox og skærmlæser | **Ikke gennemført** |
+
+131 automatiske tests. Browsertest for fase 1, 2 og 3 er kørt uden fejl.
+
 ## Fase 2, 26. december 2026
 
 | Nr. | Test | Resultat |

@@ -1,8 +1,8 @@
 # Kilderadar
 
-Personligt researchværktøj til lokaljournalistik. **Version 0.2: fase 2 af 6.**
+Personligt researchværktøj til lokaljournalistik. **Version 0.3: fase 3 af 6.**
 
-Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Den automatiske scanning af Bluesky kommer i fase 3.
+Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Appen scanner selv Bluesky hele døgnet, også når computeren er slukket.
 
 ## Den manuelle runde
 
@@ -13,6 +13,27 @@ Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sæ
 Under **Platforme** kan du tilføje en platform, der mangler, og rette en søgeadresse, hvis en platform har ændret den.
 
 Under **Personer** kan du indsætte byrådet på én gang: `Navn; parti; kommune; rolle`, én person pr. linje. Du kan også kopiere fire kolonner fra et regneark.
+
+## Den automatiske scanning
+
+**Sæt Bluesky op:**
+
+1. Opret en gratis konto på bsky.app, som du kun bruger til Kilderadar.
+2. Gå i Bluesky til **Settings**, **Privacy and security** og **App passwords**. Lav en app-adgangskode uden adgang til direkte beskeder.
+3. Åbn din Worker i Cloudflare, vælg **Settings**, og find **Variables and Secrets**. Tilføj to af typen **Secret**:
+   - `BLUESKY_BRUGER`: kontoens brugernavn, fx `navn.bsky.social`
+   - `BLUESKY_APP_ADGANGSKODE`: app-adgangskoden
+4. Tryk **Deploy**, åbn **Integrationer** i Kilderadar, og tryk **Test forbindelsen**.
+
+Skriv aldrig koden i en chat, en mail eller her på GitHub. Brug ikke din almindelige adgangskode. Appen afviser den.
+
+**Ret, hvad der bliver fundet:** Klik på en søgeprofil i menuen, og vælg **Ret profil**. **Prøv profilen** viser, hvad ændringen gør ved de fund, du allerede har. Under et fund kan du vælge **Vis færre af den slags**. Under **Relevans** bestemmer du, hvad der trækker et fund op.
+
+**Relevansscoren** viser, hvor godt et fund passer til dine søgeord. Den siger intet om, hvorvidt oplysningerne er rigtige.
+
+## Slet et fund
+
+Åbn **Arkiv**, vælg **…** på fundet og **Slet for altid**. Skal flere væk, så markér dem først. Noterne slettes med, og det kan ikke fortrydes. Dine egne opslag kan også slettes uden for arkivet.
 
 ## Sæt appen op uden terminal
 
@@ -43,7 +64,8 @@ Mister du nøglen, laver du en ny på samme måde. Dine data bliver liggende.
 
 ## Godt at vide
 
-- **Appen henter ikke opslag.** Når du gemmer et link, skriver du selv det, du vil huske.
+- **Appen henter kun opslag fra Bluesky.** Når du gemmer et link fra en anden platform, skriver du selv det, du vil huske.
+- **Gamle fund ryddes op** efter 30 dage, hvis de er irrelevante, og ellers efter 90. Alt med bogmærke, note, emneord eller opfølgningsdato bliver liggende. Tallene kan ændres under Integrationer.
 - **Demoen** ligger kun i din browser og blandes aldrig med dine egne fund.
 - **Nye fund** tæller det, appen selv har fundet siden dit forrige besøg. Dine egne opslag tæller ikke med. Et besøg slutter efter 30 minutter uden aktivitet.
 - **Fortrolige kilder** hører ikke hjemme her. Noterne er ikke krypteret i databasen.

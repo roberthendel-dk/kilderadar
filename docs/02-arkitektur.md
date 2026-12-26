@@ -11,9 +11,8 @@ Browser (React, PWA) ──► Worker ──► D1
 
 ```
 src/web/            brugerflade
-src/worker/         api, login, planlægger
-src/worker/kilder/  bluesky.ts og fælles interface
-src/faelles/        normalisering, match, score, linkgenkendelse (ren kode med tests)
+src/worker/         api, login, bluesky.ts (klient), scan.ts (kø og kørsel), profiler.ts, taeldb.ts (forbrug)
+src/faelles/        normalisering, regler og score, linkgenkendelse (ren kode med tests)
 tests/  docs/  mockups/
 ```
 
@@ -24,16 +23,21 @@ tests/  docs/  mockups/
 1. Søgeord fra alle aktive profiler normaliseres og samles, så ens ord kun søges én gang.
 2. Hvert minut tager Workeren op til 3 forfaldne søgninger og låser dem i 2 minutter. Afbrydes kørslen, udløber låsen, og opgaven tages igen.
 3. Hvert svar matches mod alle profiler. Nye fund gemmes i én samlet skrivning. Dubletter afvises af databasen.
-4. Det fjerde kald opdaterer reaktioner og finder slettede opslag for nyere fund.
-5. Midlertidige fejl giver nyt forsøg efter 1, 5 og 15 minutter. `Retry-After` går forud. Ved ugyldigt login standses scanningen, og fejlen vises.
+4. Et ekstra kald opdaterer reaktioner og finder slettede opslag for nyere fund.
+   Er der ændret i profiler, personer eller vægte, vurderes de seneste 90 dages fund på ny i små portioner.
+5. Midlertidige fejl giver nyt forsøg efter 1, 5 og 15 minutter. `Retry-After` går forud. Ved ugyldigt login vises fejlen, og der prøves først igen efter en halv time.
 
 **Match:** Teksten normaliseres én gang (små bogstaver, æ/ø/å) og deles i ord. Hele ord slås op direkte, præfikser og fraser sammenlignes med almindelig tekstsøgning. Ingen regulære udtryk pr. søgeord, se B-03.
 
-**Interval:** `maks(15, (søgeord + navne + fulgte Bluesky-profiler) / 3)` minutter. Hvert navn og hver fulgt profil koster ét kald pr. runde. Appen viser det nye interval, før en person gemmes.
+**Interval:** Hver opgave har sit eget interval. Steder følger profilen (15 minutter som standard). Navne og fulgte profiler tager 60 minutter. Er der flere opgaver, end 3 i minuttet kan nå, strækkes alle intervaller lige meget. Det beregnede tal vises under Integrationer og ved søgeprofilen.
+
+**Scan nu** gør alle søgninger forfaldne med det samme og kan bruges hvert 5. minut. Browseren viser fremdriften.
 
 ## Kvotebudget pr. døgn
 
-Skøn. De faktiske tal måles i fase 3.
+Skøn fra fase 0. Appen viser dagens faktiske forbrug under Integrationer.
+
+Målt lokalt i fase 3 med 26 søgninger og ingen nye fund: ca. 15 skrevne og 86 læste rækker pr. kørsel med tre søgninger og ca. 4 skrevne og 60 læste rækker pr. kørsel uden søgninger. Med runde hvert 15. minut svarer det til omkring 15.000 skrevne og 120.000 læste rækker i døgnet, før nye fund og brug af appen. Det er ikke målt på Cloudflare.
 
 | Ressource | Grænse | Beregning | Skøn | Andel |
 |---|---:|---|---:|---:|
@@ -44,7 +48,7 @@ Skøn. De faktiske tal måles i fase 3.
 | Bluesky-kald | ingen fast daglig grænse, 3.000 pr. 5 min. | 4 pr. minut | 5.760 | under 1 % |
 | Bluesky-login | 300 | Sessionen genbruges | under 5 | under 2 % |
 
-Ved 80 % vises en advarsel. Ved 95 % standser scanningen til kl. 00.00 UTC, så appen stadig kan bruges til at læse og skrive noter.
+Ved 95 % standser scanningen til kl. 00.00 UTC, så appen stadig kan bruges til at læse og skrive noter.
 
 ## Login
 
@@ -52,7 +56,7 @@ Browseren sender adgangsnøglen én gang. Workeren sammenligner hash, opretter e
 
 ## Hemmeligheder
 
-`ADGANGSNOEGLE_HASH`, `BLUESKY_BRUGER`, `BLUESKY_APP_ADGANGSKODE` og `VAPID_PRIVAT`. De oprettes i Cloudflares brugerflade. I fase 1 bruges kun `ADGANGSNOEGLE_HASH`.
+`ADGANGSNOEGLE_HASH`, `BLUESKY_BRUGER`, `BLUESKY_APP_ADGANGSKODE` og `VAPID_PRIVAT`. De oprettes i Cloudflares brugerflade. `VAPID_PRIVAT` bruges først i fase 5.
 
 ## Udgivelse
 

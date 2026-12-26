@@ -1,6 +1,8 @@
 import { Brugerfejl } from '../faelles/typer'
 
-export interface Env { DB: D1Database; ADGANGSNOEGLE_HASH?: string }
+import type { BskyEnv } from './bluesky'
+
+export interface Env extends BskyEnv { DB: D1Database; ADGANGSNOEGLE_HASH?: string }
 
 const DAGE = 30, MAKS = 5, PAUSE_MIN = 15
 const enc = new TextEncoder()

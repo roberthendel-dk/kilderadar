@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Dialog, Tooltip } from 'radix-ui'
-import { Archive, Bookmark, CalendarClock, CheckCheck, Clock, Flag, Inbox, LayoutDashboard, ListChecks, Menu, Moon, PanelRight, Plus, Route, Search, Settings, Sun, Users, X } from 'lucide-react'
+import { Archive, Bookmark, CalendarClock, CheckCheck, Clock, Flag, Inbox, LayoutDashboard, ListChecks, Menu, Moon, PanelRight, Pencil, Plug, Plus, RefreshCw, Route, SlidersHorizontal, Trash2, Search, Settings, Sun, Users, X } from 'lucide-react'
 import { ARKIVSTATUS, Brugerfejl, STATUSNAVN, type Aendring, type Filter, type Foer, type Fund, type Kilde, type Kildeside, type Overblik, type Spoergsmaal, type Visning } from '../faelles/typer'
 import { mangler } from '../faelles/runde'
 import { dag, hilsen, visDato } from '../faelles/tid'
 import type { Lager } from './lager/lager'
 import { apiLager, kald, vedLogud } from './lager/api'
 import { sletDemo, startDemo } from './lager/demo'
-import { Ikon, Logo } from './dele/basis'
+import { Ikon, Logo, Maerke } from './dele/basis'
 import { Kort, type Handlinger } from './dele/Kort'
 import { Panel } from './dele/Panel'
 import { Genveje, NytOpslag, Vindue } from './dele/dialoger'
@@ -17,6 +17,10 @@ import { Kildeskaerm } from './dele/Kilder'
 import { Personskaerm } from './dele/Personer'
 import { Rundekort, useRunde, type Rundevalg } from './dele/Runde'
 import { Platforme } from './dele/platforme'
+import { Faerre, Profilskaerm, type Sidehjaelp } from './dele/Profil'
+import { Integrationsskaerm, status } from './dele/Integrationer'
+import { Relevansskaerm } from './dele/Relevans'
+import { visTid } from '../faelles/tid'
 
 const husk = { hent: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, saet: (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} } }
 
@@ -64,10 +68,11 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
   const [ks, setKs] = useState<Kildeside | null>(null), [forum, setForum] = useState<string>()
   const [aktiv, setAktiv] = useState<number | null>(null), [valgte, setValgte] = useState<Set<number> | null>(null), [b, setB] = useState<Besked | null>(null)
   const [tema, setTemaR] = useState<Tema>(() => (husk.hent('kr-tema') as Tema) || 'system'), [side, setSide] = useState(() => husk.hent('kr-side') !== '0')
+  const [scanner, setScanner] = useState<{ faerdig: number; ialt: number } | null>(null), [slet, setSlet] = useState<number[] | null>(null), [faerre, setFaerre] = useState<Fund | null>(null), [vist, setVist] = useState(0)
   const soegefelt = useRef<HTMLInputElement>(null), tur = useRef(0), bt = useRef(0)
 
   const profilId = Number(sti.match(/^\/profil\/(\d+)$/)?.[1]) || undefined, profil = o?.profiler.find(p => p.id === profilId)
-  const opsaetning = ['/indstillinger', '/kilder', '/personer'].includes(sti)
+  const opsaetning = ['/indstillinger', '/kilder', '/personer', '/integrationer', '/relevans'].includes(sti) || sti.startsWith('/soegeprofil/')
   const visning: Visning = soeg ? 'soeg' : profilId ? 'profil' : (SIDER[sti]?.[0] ?? 'alle')
   const spg = useMemo<Spoergsmaal>(() => ({ visning, filter, profil: profilId, q: soeg || undefined }), [visning, filter, profilId, soeg])
 
@@ -78,7 +83,7 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
   const hentK = useCallback(() => lager.kilder().then(setKs, fejl), [lager])
   const hent = useCallback(async () => {
     const n = ++tur.current; setHenter(true); setHentefejl('')
-    try { const s = await lager.fund(spg); if (n === tur.current) { setListe(s.fund); setNaeste(s.naeste) } }
+    try { const s = await lager.fund(spg); if (n === tur.current) { setListe(s.fund); setNaeste(s.naeste); setVist(0) } }
     catch (e) { if (n === tur.current) { setHentefejl(e instanceof Brugerfejl ? e.message : 'Fundene kunne ikke hentes.'); setListe([]); setNaeste(null) } }
     finally { if (n === tur.current) setHenter(false) }
   }, [lager, spg])
@@ -97,6 +102,25 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
     const h = () => { if (document.visibilityState === 'visible' && Date.now() - sidst > 5 * 6e4) { sidst = Date.now(); lager.besoeg().catch(() => {}).then(hentO); hentK(); if (!opsaetning) hent() } }
     document.addEventListener('visibilitychange', h); return () => document.removeEventListener('visibilitychange', h)
   }, [hent, hentO, hentK, opsaetning])
+  // Nye fund fra scanningen melder sig, uden at listen flytter sig, mens man læser
+  const nyeste = useRef<number | null>(null)
+  useEffect(() => {
+    if (!o) return
+    if (nyeste.current !== null && o.nye > nyeste.current) setVist(v => v + o.nye - nyeste.current!)
+    nyeste.current = o.nye
+  }, [o?.nye])
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === 'visible') lager.overblik().then(setO, () => {}) }, 3 * 6e4); return () => clearInterval(t) }, [lager])
+
+  const scan = useCallback(async () => {
+    let nye = 0
+    try {
+      const { antal } = await lager.startScan(); setScanner({ faerdig: 0, ialt: antal })
+      for (let i = 0; i < 150; i++) { const t = await lager.scanTrin(); nye += t.nye; setScanner({ faerdig: Math.max(0, antal - t.tilbage), ialt: antal }); if (t.fejl && !t.tilbage) throw new Brugerfejl(t.fejl); if (!t.tilbage) break }
+      besked((lager.demo ? 'Simuleret scanning: ' : '') + (nye ? (nye === 1 ? '1 nyt fund' : `${nye} nye fund`) : 'ingen nye fund').replace(/^./, c => (lager.demo ? c : c.toUpperCase())))
+    } catch (e) { fejl(e) } finally { setScanner(null); if (nye) hent(); hentO() }
+  }, [lager, hent, hentO, besked, fejl])
+  const opdater = () => { hentO(); if (!opsaetning) hent() }
+
   useEffect(() => {
     husk.saet('kr-tema', tema)
     const m = matchMedia('(prefers-color-scheme: dark)'), s = () => { document.documentElement.dataset.tema = tema === 'moerk' || (tema === 'system' && m.matches) ? 'moerk' : 'lys' }
@@ -132,6 +156,8 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
     arkiver: f => f.status === 'arkiveret' ? aendr([f.id], { status: 'laest' }, 'Taget ud af arkivet') : aendr([f.id], { status: 'arkiveret' }, 'Fundet er arkiveret'),
     laest: f => aendr([f.id], { status: f.status === 'ulaest' ? 'laest' : 'ulaest' }, f.status === 'ulaest' ? 'Markeret som læst' : 'Markeret som ulæst'),
     kopier: f => kopier(f.url),
+    slet: f => setSlet([f.id]),
+    faerre: f => setFaerre(f),
     vaelg: id => setValgte(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n }),
     demolink: lager.demo ? () => setVindue('demo') : null,
   }), [aendr, hentO, kopier, lager, fejl])
@@ -159,7 +185,7 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || panel || vindue || (e.target as HTMLElement).closest?.('input,textarea,select,[role=menu]')) return
+      if (e.metaKey || e.ctrlKey || e.altKey || panel || vindue || slet || faerre || (e.target as HTMLElement).closest?.('input,textarea,select,[role=menu]')) return
       const l = liste ?? [], i = l.findIndex(f => f.id === aktiv), f = l[i], t = e.key.toLowerCase()
       const flyt = (n: number) => { const x = l[Math.max(0, Math.min(l.length - 1, n))]; if (x) { setAktiv(x.id); document.getElementById('fund-' + x.id)?.scrollIntoView({ block: 'nearest' }) } }
       if (t === 'j') flyt(i + 1); else if (t === 'k') flyt(i - 1)
@@ -170,30 +196,32 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
       else if (f && t === 'enter' && !(e.target as HTMLElement).closest?.('a,button')) { e.preventDefault(); h.aabn(f) }
     }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
-  }, [liste, aktiv, panel, vindue, h])
+  }, [liste, aktiv, panel, vindue, slet, faerre, h])
 
   const filtre: [Filter, string][] = visning === 'arkiv'
     ? [['alle', 'Alle'], ...ARKIVSTATUS.map((s): [Filter, string] => [`s:${s}`, STATUSNAVN[s]])]
     : [['alle', 'Alle'], ['ulaeste', 'Ulæste'], ...(o?.platforme ?? []).map((p): [Filter, string] => [`p:${p}`, ks?.platforme.find(x => x.id === p)?.navn ?? p]), ...(o?.harManuel ? [['manuel', 'Tilføjet af dig'] as [Filter, string]] : []), ...(o?.harAktivitet ? [['aktivitet', 'Høj aktivitet'] as [Filter, string]] : []), ...(o?.harRelevans ? [['relevans', 'Høj relevans'] as [Filter, string]] : [])]
 
   const P = ({ s, ikon, t, n }: { s: string; ikon: ReactNode; t: string; n?: number }) => <button className="navpunkt" aria-current={!soeg && sti === s ? 'page' : undefined} onClick={() => til(s)}>{ikon}<span className="flex-1">{t}</span>{!!n && <span className="text-[13px] font-semibold tabular-nums">{n}</span>}</button>
+  const hj: Sidehjaelp = { lager, fejl, besked, opdater, gaa: s => til(s) }
+  const soegeprofil = sti.match(/^\/soegeprofil\/(ny|\d+)$/)?.[1], integration = o && status(o.scan)
   const menu = <>
     <h2 className="px-2.5 pb-1 pt-3.5 !text-[13px] !font-medium !tracking-normal text-[#A3A4BE]">Arbejdsplads</h2>
     <P s="/" ikon={<LayoutDashboard size={18} />} t="Overblik" /><P s="/nye" ikon={<Inbox size={18} />} t="Nye fund" n={o?.nye} /><P s="/gemte" ikon={<Bookmark size={18} />} t="Gemte fund" n={o?.gemte} />
     <P s="/opfoelgning" ikon={<Flag size={18} />} t="Til opfølgning" n={o?.opfoelgning} /><P s="/kilder" ikon={<Route size={18} />} t="Manuelle kilder" n={ks ? ks.kilder.filter(k => mangler(k, dag(new Date()))).length : 0} /><P s="/personer" ikon={<Users size={18} />} t="Personer" /><P s="/arkiv" ikon={<Archive size={18} />} t="Arkiv" />
-    {!!o?.profiler.length && <><h2 className="px-2.5 pb-1 pt-3.5 !text-[13px] !font-medium !tracking-normal text-[#A3A4BE]">Søgeprofiler</h2>
-      {o.profiler.map(p => <P key={p.id} s={'/profil/' + p.id} t={p.navn} n={p.ulaeste} ikon={<span className="prik mx-[5px]" style={{ background: p.farve, boxShadow: p.id === profilId ? '0 0 0 2px #fff' : undefined }} />} />)}</>}
+    {o && <><h2 className="px-2.5 pb-1 pt-3.5 !text-[13px] !font-medium !tracking-normal text-[#A3A4BE]">Søgeprofiler</h2>
+      {o.profiler.map(p => <P key={p.id} s={'/profil/' + p.id} t={p.navn} n={p.ulaeste} ikon={<span className="prik mx-[5px]" style={{ background: p.farve, boxShadow: p.id === profilId ? '0 0 0 2px #fff' : undefined }} />} />)}<P s="/soegeprofil/ny" ikon={<Plus size={18} />} t="Opret søgeprofil" /></>}
     <h2 className="px-2.5 pb-1 pt-3.5 !text-[13px] !font-medium !tracking-normal text-[#A3A4BE]">Administration</h2>
-    <P s="/indstillinger" ikon={<Settings size={18} />} t="Indstillinger" />
+    <P s="/integrationer" ikon={<Plug size={18} />} t="Integrationer" /><P s="/relevans" ikon={<SlidersHorizontal size={18} />} t="Relevans" /><P s="/indstillinger" ikon={<Settings size={18} />} t="Indstillinger" />
   </>
-  const drift = <div className="mt-auto px-2.5 pt-5 text-[13px] text-[#A3A4BE]"><strong className="block text-[17px] font-semibold text-white">0,00 kr.</strong>Kører på gratisplaner<div className="mt-3 border-t border-[#33334F] pt-3">{navn}<br />Udviklet af RH · version 0.2</div></div>
+  const drift = <div className="mt-auto px-2.5 pt-5 text-[13px] text-[#A3A4BE]"><strong className="block text-[17px] font-semibold text-white">0,00 kr.</strong>Kører på gratisplaner<div className="mt-3 border-t border-[#33334F] pt-3">{navn}<br />Udviklet af RH · version 0.3</div></div>
 
   const tal: [string, string, number | undefined, string, ReactNode, string][] = [
     ['/nye', 'Nye fund', o?.nye, 'siden sidste besøg', <Inbox size={18} key="a" />, 'bg-lime text-nat'], ['/doegn', 'Seneste døgn', o?.doegn, 'fund på 24 timer', <Clock size={18} key="b" />, 'bg-kort border-kant'],
     ['/gemte', 'Gemte historier', o?.gemte, 'med bogmærke', <Bookmark size={18} key="c" />, 'bg-lav'], ['/opfoelgning', 'Til opfølgning', o?.opfoelgning, 'afventer dig', <Flag size={18} key="d" />, 'bg-fersk']]
   const tomDb = !!o && !o.harManuel && !o.platforme.length
-  const tom = filter !== 'alle' ? ['Ingen fund med det filter', 'Vælg et andet filter for at se flere fund.'] : visning === 'alle' ? (tomDb ? ['Her er tomt endnu', 'Læg dine grupper og profiler på den manuelle runde, eller gem dit første opslag. Den automatiske scanning af Bluesky kommer i næste udgave.'] : ['Feedet er ryddet', 'Alle fund er behandlet. De ligger i arkivet.']) : TOMT[visning]!
-  const forside = visning === 'alle' && !soeg, kommende = forside && !!o?.kommende.length, rundekort = forside && !!ks?.kilder.length, kolonne = kommende || rundekort
+  const tom = filter !== 'alle' ? ['Ingen fund med det filter', 'Vælg et andet filter for at se flere fund.'] : visning === 'alle' ? (tomDb ? ['Her er tomt endnu', 'Læg dine grupper og profiler på den manuelle runde, eller gem dit første opslag. Sæt Bluesky op under Integrationer, så finder appen også selv opslag.'] : ['Feedet er ryddet', 'Alle fund er behandlet. De ligger i arkivet.']) : TOMT[visning]!
+  const forside = visning === 'alle' && !soeg, kommende = forside && !!o?.kommende.length, rundekort = forside && !!ks?.kilder.length, kolonne = forside && !!o
 
   return (<Platforme.Provider value={ks?.platforme ?? []}>
     <div className="md:grid md:grid-cols-[240px_minmax(0,1fr)]">
@@ -211,15 +239,16 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
             <button className="kn kn-p flex-none max-md:!w-11 max-md:!px-0" onClick={() => setVindue('nyt')} aria-label="Gem et opslag"><Plus size={18} /><span className="max-md:hidden">Gem et opslag</span></button>
           </div>
 
-          {(sti === '/kilder' || sti === '/personer') && !soeg ? (ks ? sti === '/kilder' ? <Kildeskaerm side={ks} r={r} v={v} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <Personskaerm side={ks} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <p role="status" className="text-dim">Henter …</p>) : opsaetning && !soeg ? <Opsaetning key={navn} lager={lager} navn={navn} setNavn={setNavn} tema={tema} setTema={setTemaR} fejl={fejl} besked={besked} logUd={logUd} startDemo={startDemo} slutDemo={slutDemo} kunDemo={__KUN_DEMO__} /> : <>
+          {(sti === '/kilder' || sti === '/personer') && !soeg ? (ks ? sti === '/kilder' ? <Kildeskaerm side={ks} r={r} v={v} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <Personskaerm side={ks} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <p role="status" className="text-dim">Henter …</p>) : soegeprofil && !soeg ? <Profilskaerm key={soegeprofil} id={soegeprofil === 'ny' ? null : +soegeprofil} {...hj} /> : sti === '/integrationer' && !soeg ? <Integrationsskaerm scan={scan} scanner={scanner} {...hj} /> : sti === '/relevans' && !soeg ? <Relevansskaerm {...hj} /> : opsaetning && !soeg ? <Opsaetning key={navn} lager={lager} navn={navn} setNavn={setNavn} tema={tema} setTema={setTemaR} fejl={fejl} besked={besked} logUd={logUd} startDemo={startDemo} slutDemo={slutDemo} kunDemo={__KUN_DEMO__} /> : <>
             {visning === 'alle' ? <>
-              <div className="mb-5"><h1>{hilsen()}{navn && `, ${navn}`} 👋</h1><p className="mt-1.5 text-dim">Her er de seneste fund fra dit dækningsområde.</p></div>
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3"><div><h1>{hilsen()}{navn && `, ${navn}`} 👋</h1><p className="mt-1.5 text-dim">Her er de seneste fund fra dit dækningsområde.</p></div>
+                {o?.scan.satOp && <div className="flex items-center gap-3.5 max-md:w-full max-md:justify-between"><span className="text-[13px] leading-snug text-dim">{o.scan.paaPause ? 'Scanningen er på pause' : <>Seneste scanning<br />{o.scan.seneste ? visTid(o.scan.seneste) : 'ikke endnu'}</>}</span><button className="kn kn-p" disabled={!!scanner || o.scan.paaPause} onClick={scan}><RefreshCw size={17} className={scanner ? 'animate-spin' : ''} />{scanner ? `${scanner.faerdig} af ${scanner.ialt}` : 'Scan nu'}</button></div>}</div>
               <div className="mb-5 grid grid-cols-4 gap-3 max-md:mb-3 max-md:gap-[7px]">{tal.map(([s, t, n, u, i, c]) => (
                 <button key={s} onClick={() => til(s)} className={`rounded-[18px] border border-transparent px-[18px] py-4 transition-transform hover:-translate-y-0.5 max-md:rounded-[15px] max-md:px-2.5 max-md:pb-2 max-md:pt-[11px] ${c}`}>
                   <span className="flex justify-between text-[14px] font-medium max-md:min-h-[30px] max-md:text-[12px] max-md:leading-tight">{t}<span className="max-md:hidden">{i}</span></span>
                   <strong className="mb-0.5 mt-2.5 block text-[42px] font-bold leading-[1.1] tracking-[-0.04em] tabular-nums max-md:mb-0 max-md:mt-1 max-md:text-[30px]">{n ?? '–'}</strong><small className="text-[13px] max-md:hidden">{u}</small></button>))}</div>
             </> : <div className="mb-4">
-              <h1 className="flex items-center gap-3">{visning === 'profil' && profil && <span className="prik !size-3.5" style={{ background: profil.farve }} />}{soeg ? `Søgning: ${soeg}` : profilId ? (profil?.navn ?? 'Søgeprofil') : SIDER[sti]?.[1] ?? 'Overblik'}</h1></div>}
+              <h1 className="flex items-center gap-3">{visning === 'profil' && profil && <span className="prik !size-3.5" style={{ background: profil.farve }} />}{soeg ? `Søgning: ${soeg}` : profilId ? (profil?.navn ?? 'Søgeprofil') : SIDER[sti]?.[1] ?? 'Overblik'}{profil && !soeg && <button className="kn ml-auto !text-[15px] !tracking-normal" onClick={() => til('/soegeprofil/' + profil.id)}><Pencil size={16} />Ret profil</button>}</h1></div>}
 
             {rundekort && <div className="mb-4 xl:hidden"><Rundekort r={r} v={v} til={() => til('/kilder')} /></div>}
             <div className={kolonne && side ? 'grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]' : ''}>
@@ -234,7 +263,9 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
                   <span className="mr-2 flex-1 font-semibold">{valgte.size === 1 ? '1 valgt' : `${valgte.size} valgt`}</span>
                   <button className="kn !bg-[#33334F]" onClick={() => setValgte(new Set(liste?.map(f => f.id)))}>Vælg alle viste</button>
                   {([['Læst', { status: 'laest' }, 'markeret som læst'], ['Gem', { gemt: true }, 'gemt'], ['Opfølgning', { status: 'opfoelgning' }, 'markeret til opfølgning'], ['Arkivér', { status: 'arkiveret' }, 'arkiveret'], ['Irrelevant', { status: 'irrelevant' }, 'markeret som irrelevant']] as [string, Aendring, string][]).map(([t, a, s]) => <button key={t} className="kn !bg-[#33334F]" disabled={!valgte.size} onClick={() => flere(a, s)}>{t}</button>)}
+                  {visning === 'arkiv' && <button className="kn !bg-[#b92c3e]" disabled={!valgte.size} onClick={() => setSlet([...valgte])}><Trash2 size={16} />Slet for altid</button>}
                 </div>}
+                {vist > 0 && !valgte && <button className="kn kn-p mb-3 w-full" onClick={() => { setVist(0); hent(); scrollTo({ top: 0 }) }}>{vist === 1 ? 'Vis 1 nyt fund' : `Vis ${vist} nye fund`}</button>}
                 <div aria-busy={henter} className="max-md:border-b max-md:border-kant">
                   {liste === null ? <div role="status" className="grid gap-3"><span className="sr-only">Henter fund</span>{[0, 1, 2].map(i => <div key={i} className="kort h-[180px] animate-pulse !border-transparent opacity-60" />)}</div>
                     : hentefejl ? <div className="kort px-6 py-11 text-center"><h2>Fundene kunne ikke hentes</h2><p className="mx-auto mb-4 mt-1.5 max-w-[46ch] text-dim">{hentefejl}</p><button className="kn kn-p" onClick={() => { hent(); hentO() }}>Prøv igen</button></div>
@@ -244,7 +275,9 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
                 </div>
                 {naeste && !!liste?.length && <button className="kn mt-4 w-full" disabled={henter} onClick={hentMere}>{henter ? 'Henter …' : 'Vis flere fund'}</button>}
               </div>
-              {kolonne && side && <aside className="grid gap-3.5 max-xl:hidden">{rundekort && <Rundekort r={r} v={v} til={() => til('/kilder')} />}{kommende && <section className="kort p-[18px]"><h2 className="mb-1.5 flex items-center gap-2"><CalendarClock size={18} aria-hidden />Næste opfølgninger</h2>
+              {kolonne && side && <aside className="grid gap-3.5 max-xl:hidden">{rundekort && <Rundekort r={r} v={v} til={() => til('/kilder')} />}
+                {integration && <button className="kort block p-[18px] transition-colors hover:border-lilla" onClick={() => til('/integrationer')}><h2 className="mb-2.5">Automatiske kilder</h2><span className="flex items-center gap-2.5 text-[14px]"><Maerke p="bluesky" /><span className="flex-1 leading-snug"><b className="font-semibold">Bluesky</b><span className="block text-[13px] text-dim">{!o!.scan.satOp ? 'Se, hvordan du sætter det op' : o!.scan.fejl ?? (o!.scan.seneste ? `Scannet ${visTid(o!.scan.seneste)}` : 'Venter på første scanning')}</span></span><span className="prik" style={{ background: integration.farve }} />{integration.t}</span></button>}
+                {!!o!.emner.length && <section className="kort p-[18px]"><h2 className="mb-1">Seneste døgns emner</h2>{o!.emner.map(e => <button key={e.ord} className="flex w-full items-center justify-between border-t border-kant py-2.5 text-[14px] first-of-type:border-0" onClick={() => setQ(e.ord.replace(/\*$/, ''))}><span className="font-medium">{e.ord.replace(/\*$/, '').replace(/^./, c => c.toUpperCase())}</span><span className="text-dim">{e.antal} fund</span></button>)}</section>}{kommende && <section className="kort p-[18px]"><h2 className="mb-1.5 flex items-center gap-2"><CalendarClock size={18} aria-hidden />Næste opfølgninger</h2>
                 {o!.kommende.map(k => { const sen = visDato(k.dato), over = k.dato < dag(new Date()); return <button key={k.id} className="block w-full border-t border-kant py-3 first-of-type:border-0" onClick={() => setPanel({ id: k.id, note: false })}><span className={`tag mb-1 ${over ? '!bg-fersk' : '!bg-himmel'}`}>{over ? `Skulle være sket ${sen}` : sen[0].toUpperCase() + sen.slice(1)}</span><span className="line-clamp-2 block text-[14px] font-medium leading-snug">{k.titel}</span></button> })}</section>}</aside>}
             </div></>}
         </main>
@@ -257,6 +290,8 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
       {vindue === 'mere' && <Dialog.Root open onOpenChange={x => !x && setVindue(null)}><Dialog.Portal><Dialog.Overlay className="slor" /><Dialog.Content aria-describedby={undefined} className="nat fixed inset-x-0 bottom-0 z-[42] flex max-h-[85dvh] flex-col overflow-y-auto rounded-t-3xl bg-nav px-4 pb-8 pt-3 text-[15px] text-[#D9D9E8] outline-none"><div className="flex items-center justify-between"><Dialog.Title className="px-2.5 text-[20px] font-bold text-white">Mere</Dialog.Title><Dialog.Close className="grid size-11 place-items-center" aria-label="Luk"><X size={20} /></Dialog.Close></div>{menu}{drift}</Dialog.Content></Dialog.Portal></Dialog.Root>}
       {panel && <Panel key={panel.id} id={panel.id} startNote={panel.note} lager={lager} profiler={o?.profiler ?? []} luk={() => { setPanel(null); lager.et(panel.id).then(d => setListe(l => l?.map(f => (f.id === d.fund.id ? d.fund : f)) ?? null), () => {}) }} aendret={hentO} fejl={fejl} kopier={kopier} demolink={h.demolink} />}
       {vindue === 'nyt' && <NytOpslag lager={lager} forum={forum} luk={() => { setVindue(null); setForum(undefined) }} gemt={(id, f) => { setVindue(null); setForum(undefined); besked(f ? 'Du havde allerede gemt opslaget. Her er det.' : 'Opslaget er gemt'); hent(); hentO(); setPanel({ id, note: false }) }} />}
+      {faerre && <Faerre fund={faerre} profiler={o?.profiler ?? []} luk={() => setFaerre(null)} {...hj} />}
+      {slet && <Vindue titel={slet.length === 1 ? 'Slet fundet for altid?' : `Slet ${slet.length} fund for altid?`} luk={() => setSlet(null)}><p>Dine noter, emneord og datoer slettes også. Det kan ikke fortrydes.</p><div className="mt-5 flex gap-2"><button className="kn !bg-[#b92c3e] !text-white" onClick={async () => { const i = slet; setSlet(null); try { await lager.slet(i); setListe(l => l?.filter(f => !i.includes(f.id)) ?? null); setValgte(null); besked(i.length === 1 ? 'Fundet er slettet' : `${i.length} fund er slettet`); hentO() } catch (e) { fejl(e) } }}>Slet</button><button className="kn" onClick={() => setSlet(null)}>Behold</button></div></Vindue>}
       {vindue === 'genveje' && <Genveje luk={() => setVindue(null)} />}
       {vindue === 'demo' && <Vindue titel="Opslaget findes ikke" luk={() => setVindue(null)}><p>I demoen er alle opslag opdigtede, så der er ikke noget at åbne eller linke til. Med rigtige fund fører knappen direkte til originalen i en ny fane.</p><button className="kn kn-p mt-5" onClick={() => setVindue(null)}>Tilbage til demoen</button></Vindue>}
       <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-7 z-[60] flex justify-center max-md:bottom-24">{b && <div className={`pointer-events-auto flex items-center gap-4 rounded-[14px] border px-[18px] py-3 text-[14px] text-white ${b.fejl ? 'border-[#c9586a] bg-[#4a1822]' : 'border-[#44446a] bg-nat'}`}><span>{b.t}</span>{b.fortryd && <button className="min-h-7 font-semibold text-lime" onClick={b.fortryd}>Fortryd</button>}</div>}</div>

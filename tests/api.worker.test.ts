@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { MIGRERINGER, migrer } from '../src/worker/skema'
 import { besoeg, hentFund } from '../src/worker/fund'
 import { gennemgaa, hentKilder, hentPlatforme } from '../src/worker/kilder'
-import { DEMOPLATFORME } from '../src/web/lager/demodata'
 import { passer, sorter } from '../src/faelles/filter'
-import { lavDemo, DEMOPROFILER } from '../src/web/lager/demodata'
+import { lavDemo, DEMOPLATFORME } from '../src/web/lager/demodata'
 import { normaliser } from '../src/faelles/tekst'
 import type { Filter, Visning } from '../src/faelles/typer'
 
@@ -19,7 +18,7 @@ const ind = async () => { const { r } = await kald('POST', 'login', { noegle: 'k
 
 beforeEach(async () => {
   cookie = ''; await migrer(db)
-  await db.batch(['gennemgange', 'manuelle_kilder', 'person_profiler', 'personer', 'sessioner', 'loginforsoeg', 'noter', 'fund_tags', 'tags', 'fund_match', 'arbejde', 'fund', 'soegeprofiler', 'indstillinger'].map(t => db.prepare('DELETE FROM ' + t)).concat(db.prepare('DELETE FROM platforme WHERE egen=1')))
+  await db.batch(['gennemgange', 'manuelle_kilder', 'person_profiler', 'personer', 'sessioner', 'loginforsoeg', 'noter', 'fund_tags', 'tags', 'fund_match', 'fund_person', 'arbejde', 'fund', 'indstillinger', 'huskede_id', 'overvaagede_konti', 'scanningskoe', 'scanningslog', 'kvoteforbrug'].map(t => db.prepare('DELETE FROM ' + t)).concat(db.prepare('DELETE FROM platforme WHERE egen=1')))
 })
 
 describe('skema', () => {
@@ -32,7 +31,7 @@ describe('skema', () => {
 
 describe('adgang', () => {
   it('kræver login til alt undtagen session og login', async () => {
-    for (const [m, s] of [['GET', 'fund'], ['GET', 'fund/1'], ['GET', 'overblik'], ['GET', 'indstillinger'], ['GET', 'kilder'], ['POST', 'kilder'], ['DELETE', 'kilder/1'], ['POST', 'gennemgang/1'], ['GET', 'personer'], ['POST', 'personer'], ['PUT', 'platforme/web'], ['PATCH', 'fund'], ['POST', 'fund'], ['POST', 'noter'], ['PUT', 'tags/1'], ['DELETE', 'noter/1'], ['POST', 'logud'], ['GET', 'findesikke']]) expect((await kald(m, s)).s, `${m} ${s}`).toBe(401)
+    for (const [m, s] of [['GET', 'fund'], ['GET', 'fund/1'], ['GET', 'overblik'], ['GET', 'indstillinger'], ['GET', 'kilder'], ['POST', 'kilder'], ['DELETE', 'kilder/1'], ['POST', 'gennemgang/1'], ['GET', 'personer'], ['POST', 'personer'], ['PUT', 'platforme/web'], ['DELETE', 'fund'], ['GET', 'profiler'], ['PUT', 'profiler/1'], ['GET', 'integration'], ['POST', 'scan'], ['POST', 'scan/trin'], ['POST', 'omregn'], ['GET', 'relevans'], ['POST', 'ignorer/1'], ['PATCH', 'fund'], ['POST', 'fund'], ['POST', 'noter'], ['PUT', 'tags/1'], ['DELETE', 'noter/1'], ['POST', 'logud'], ['GET', 'findesikke']]) expect((await kald(m, s)).s, `${m} ${s}`).toBe(401)
     expect((await kald('GET', 'session')).j).toEqual({ tilstand: 'ude' })
   })
   it('logger ind med sikker cookie og ud igen', async () => {
@@ -70,7 +69,7 @@ describe('fund', () => {
     const d = await kald('POST', 'fund', { url: 'http://m.facebook.com/groups/1/posts/1/?fbclid=x' })
     expect([d.s, d.j.data.id]).toEqual([409, id])
     const { fund } = (await kald('GET', 'fund/' + id)).j
-    expect(fund).toMatchObject({ platform: 'facebook', manuel: true, status: 'laest', gemt: false, score: null, tags: [], match: [] })
+    expect(fund).toMatchObject({ platform: 'facebook', manuel: true, status: 'laest', gemt: false, tags: [], match: [], personer: [] })
   })
   it('afviser farlige og forkerte input', async () => {
     const id = await ny()
@@ -88,6 +87,20 @@ describe('fund', () => {
     expect((await kald('POST', 'fund/gendan', { foer })).s).toBe(200)
     expect((await kald('GET', 'fund/' + i[0])).j.fund).toMatchObject({ status: 'opfoelgning', gemt: true, opfoelgning: '2027-01-02' })
     expect((await kald('GET', 'fund/' + i[1])).j.fund).toMatchObject({ status: 'laest', gemt: false })
+  })
+  it('vurderer egne opslag uden aktivitet og regner om til 100', async () => {
+    const id = await ny(1, { tekst: 'Lukning af skolen i Fensmark. Kommunen indkalder til borgermøde' }), { fund } = (await kald('GET', 'fund/' + id)).j
+    expect([...new Set(fund.match.map((m: any) => m.profil))].sort()).toEqual([1, 3, 5])
+    expect(fund.forklaring.some((g: any) => g.slags === 'aktivitet')).toBe(false)
+    expect(fund.score).toBe(fund.forklaring.reduce((s: number, g: any) => s + g.point, 0)); expect(fund.score).toBeGreaterThan(80)
+  })
+  it('sletter for altid, også noter og emneord, og kun det valgte', async () => {
+    const a = await ny(1), b = await ny(2); await kald('POST', 'noter', { fund: a, tekst: 'x' }); await kald('PUT', 'tags/' + a, { tags: ['test'] })
+    expect((await kald('DELETE', 'fund', { ider: [a] })).s).toBe(200)
+    expect((await kald('GET', 'fund/' + a)).s).toBe(404); expect((await kald('GET', 'fund/' + b)).s).toBe(200)
+    expect(await db.prepare('SELECT (SELECT count(*) FROM noter)+(SELECT count(*) FROM tags) n').first('n')).toBe(0)
+    expect(await ny(1)).toBeGreaterThan(0) // et eget opslag kan gemmes igen
+    expect((await kald('DELETE', 'fund', { ider: [] })).s).toBe(400)
   })
   it('gemmer, retter, søger i og sletter noter', async () => {
     const id = await ny(), n = (await kald('POST', 'noter', { fund: id, tekst: 'Ring til Åse <script>' })).j
@@ -199,7 +212,6 @@ it('server og demo giver samme resultat i alle visninger og filtre', async () =>
   const { fund, noter } = lavDemo(), siden = new Date(Date.now() - 12 * 36e5).toISOString()
   await db.batch([
     db.prepare(`INSERT INTO indstillinger VALUES('forrige_besoeg',?)`).bind(siden),
-    ...DEMOPROFILER.map(p => db.prepare('INSERT INTO soegeprofiler(id,navn,farve) VALUES(?,?,?)').bind(p.id, p.navn, p.farve)),
     ...fund.flatMap(f => [
       db.prepare('INSERT INTO fund(id,platform_id,ekstern_id,url,afsender_navn,afsender_handle,forum,overskrift,tekst,soegetekst,registreret,manuel,score,hoej_aktivitet,slettet_hos_kilden) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
         .bind(f.id, f.platform, f.url, f.url, f.afsenderNavn, f.afsenderHandle, f.forum, f.overskrift, f.tekst, normaliser([f.overskrift, f.tekst, f.afsenderNavn, f.afsenderHandle, f.forum].filter(Boolean).join('\n')), f.registreret, +f.manuel, f.score, +f.hoejAktivitet, f.slettet),

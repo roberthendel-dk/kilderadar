@@ -2,20 +2,22 @@ import { ARKIVSTATUS, Brugerfejl, HOEJ_RELEVANS, SIDELAENGDE, STATUSSER, VISNING
 import type { Aendring, Detalje, Foer, Fund, Note, NytFund, Overblik, Profil, Side, Spoergsmaal, Status } from '../faelles/typer'
 import { laesLink } from '../faelles/link'
 import { normaliser, titel } from '../faelles/tekst'
+import { sletFund, vurderFund } from './scan'
 
 const nuIso = () => new Date().toISOString()
 const ARKIV = ARKIVSTATUS.map(s => `'${s}'`).join(',')
 const FELTER = `f.*,a.status,a.gemt,a.opfoelgning,
  (SELECT count(*) FROM noter n WHERE n.fund_id=f.id) antal_noter,
  (SELECT json_group_array(t.navn) FROM fund_tags ft JOIN tags t ON t.id=ft.tag_id WHERE ft.fund_id=f.id) tags,
- (SELECT json_group_array(json_object('profil',m.profil_id,'ord',m.ord)) FROM fund_match m WHERE m.fund_id=f.id) traef`
+ (SELECT json_group_array(json_object('profil',m.profil_id,'ord',m.ord)) FROM fund_match m WHERE m.fund_id=f.id) traef,
+ (SELECT json_group_array(json_object('id',p.id,'navn',p.navn)) FROM fund_person fp JOIN personer p ON p.id=fp.person_id WHERE fp.fund_id=f.id) personer`
 
 type Raekke = Record<string, any>
 const tilFund = (r: Raekke): Fund => ({
   id: r.id, platform: r.platform_id, url: r.url, traadUrl: r.traad_url, afsenderNavn: r.afsender_navn, afsenderHandle: r.afsender_handle, afsenderUrl: r.afsender_url,
   forum: r.forum, overskrift: r.overskrift, tekst: r.tekst, offentliggjort: r.offentliggjort, registreret: r.registreret, svar: r.svar, reaktioner: r.reaktioner, delinger: r.delinger,
   manuel: !!r.manuel, slettet: r.slettet_hos_kilden, score: r.score, forklaring: r.score_forklaring ? JSON.parse(r.score_forklaring) : null, hoejAktivitet: !!r.hoej_aktivitet,
-  status: r.status, gemt: !!r.gemt, opfoelgning: r.opfoelgning, antalNoter: r.antal_noter, tags: JSON.parse(r.tags), match: JSON.parse(r.traef),
+  status: r.status, gemt: !!r.gemt, opfoelgning: r.opfoelgning, antalNoter: r.antal_noter, tags: JSON.parse(r.tags), match: JSON.parse(r.traef), personer: JSON.parse(r.personer), billede: r.billede_url, linkTitel: r.link_titel, linkUrl: r.link_url,
 })
 
 const graense = (db: D1Database) => db.prepare(`SELECT vaerdi FROM indstillinger WHERE noegle='forrige_besoeg'`).first<string>('vaerdi').then(v => v ?? '')
@@ -76,7 +78,7 @@ export async function hentEt(db: D1Database, id: number): Promise<Detalje> {
   return { fund: tilFund(f.results[0]), noter: n.results as unknown as Note[] }
 }
 
-export async function hentOverblik(db: D1Database): Promise<Overblik> {
+export async function hentOverblik(db: D1Database, satOp = false): Promise<Overblik> {
   const siden = await graense(db)
   const aktiv = `JOIN arbejde a ON a.fund_id=f.id WHERE a.status NOT IN(${ARKIV})`
   const r = await db.batch<Raekke>([
@@ -88,11 +90,15 @@ export async function hentOverblik(db: D1Database): Promise<Overblik> {
     db.prepare(`SELECT p.id FROM platforme p WHERE EXISTS(SELECT 1 FROM fund f WHERE f.platform_id=p.id AND f.manuel=0) ORDER BY p.sortering`),
     db.prepare(`SELECT p.id,p.navn,p.farve,(SELECT count(DISTINCT m.fund_id) FROM arbejde a JOIN fund_match m ON m.fund_id=a.fund_id WHERE a.status='ulaest' AND m.profil_id=p.id) ulaeste FROM soegeprofiler p WHERE p.aktiv=1 ORDER BY p.sortering,p.id`),
     db.prepare(`SELECT f.id,f.overskrift,f.tekst,f.slettet_hos_kilden slettet,a.opfoelgning dato FROM arbejde a JOIN fund f ON f.id=a.fund_id WHERE a.opfoelgning IS NOT NULL AND a.status NOT IN(${ARKIV}) ORDER BY a.opfoelgning LIMIT 5`),
+    db.prepare(`SELECT m.ord,count(DISTINCT m.fund_id) antal FROM fund f JOIN fund_match m ON m.fund_id=f.id WHERE f.registreret>? GROUP BY m.ord ORDER BY antal DESC,m.ord LIMIT 6`).bind(new Date(Date.now() - 864e5).toISOString()),
+    db.prepare(`SELECT noegle,vaerdi FROM indstillinger WHERE noegle IN('seneste_scanning','bluesky_fejl','bluesky_pause')`),
   ])
+  const valg = Object.fromEntries(r[9].results.map(x => [x.noegle, x.vaerdi]))
   const n = (i: number) => r[i].results[0].n as number, h = r[4].results[0]
   return {
     nye: n(0), doegn: n(1), gemte: n(2), opfoelgning: n(3), harManuel: !!h.m, harAktivitet: !!h.k, harRelevans: !!h.r,
     platforme: r[5].results.map(x => x.id), profiler: r[6].results as unknown as Profil[],
+    emner: r[8].results as any, scan: { satOp, seneste: valg.seneste_scanning ?? null, fejl: valg.bluesky_fejl || null, paaPause: valg.bluesky_pause === '1' },
     kommende: r[7].results.map(x => ({ id: x.id, titel: titel(x as any), dato: x.dato })),
   }
 }
@@ -144,8 +150,12 @@ export async function tilfoej(db: D1Database, n: NytFund): Promise<number> {
       .bind(platform, url, url, a, fo, o, t, normaliser([o, t, a, fo].filter(Boolean).join('\n')), tid, nu),
     db.prepare(`INSERT INTO arbejde(fund_id,status,aendret) SELECT id,'laest',? FROM fund WHERE platform_id=? AND ekstern_id=?`).bind(nu, platform, url),
   ])
-  return r[0].meta.last_row_id
+  const id = r[0].meta.last_row_id
+  await vurderFund(db, id, [o, t].filter(Boolean).join('\n'), tid)
+  return id
 }
+/** Sletter for altid. Kan ikke fortrydes, og browseren spørger derfor først */
+export async function slet(db: D1Database, ider: unknown) { await db.batch(sletFund(db, laesIder(ider))) }
 
 function laesNote(t: unknown) {
   if (typeof t !== 'string' || !t.trim()) throw new Brugerfejl('Noten er tom.')
