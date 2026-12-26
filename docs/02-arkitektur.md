@@ -29,7 +29,7 @@ tests/  docs/  mockups/
 
 **Match:** Teksten normaliseres én gang (små bogstaver, æ/ø/å) og deles i ord. Hele ord slås op direkte, præfikser og fraser sammenlignes med almindelig tekstsøgning. Ingen regulære udtryk pr. søgeord, se B-03.
 
-**Tidspunkt:** `scan_plan` er `dag` (kl. 6 dansk tid, standard), `time` eller `aldrig`. Opgaverne bliver forfaldne på samme tid og tages 3 i minuttet. 26 søgninger tager derfor cirka 10 minutter. Flere ord, personer eller mange opslag forlænger det.
+**Tidspunkt:** `scan_plan` er `aldrig` (kun Scan nu, standard), `dag` (kl. 6 dansk tid) eller `time`. Med `aldrig` kalder Cron kun Bluesky for at gøre en påbegyndt scanning færdig. Opgaverne bliver forfaldne på samme tid og tages 3 i minuttet. 26 søgninger tager derfor cirka 10 minutter. Flere ord, personer eller mange opslag forlænger det.
 
 **Mange opslag:** Der hentes 25 ad gangen, nyeste først. Er der flere, husker opgaven, hvor langt den er nået (`til`), og fortsætter i næste trin.
 

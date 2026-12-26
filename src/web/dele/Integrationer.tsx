@@ -20,7 +20,7 @@ export function Integrationsskaerm({ scan, scanner, ...x }: Sidehjaelp & { scan(
   const s = status(i), gem = async (a: Parameters<typeof x.lager.gemIntegration>[0], b: string) => { try { await x.lager.gemIntegration(a); await hent(); x.opdater(); x.besked(b) } catch (e) { x.fejl(e) } }
   return (
     <div className="max-w-[920px]">
-      <h1>Integrationer</h1><p className="mt-1.5 text-dim">Kilder, som Kilderadar scanner selv, også når computeren er slukket.</p>
+      <h1>Integrationer</h1><p className="mt-1.5 text-dim">Kilder, som Kilderadar selv kan søge i.</p>
       <section className="kort mt-6 p-6 max-md:p-[18px]">
         <div className="flex items-center gap-3.5"><Maerke p="bluesky" stor /><div className="flex-1"><h2>Bluesky</h2><p className="text-[13px] text-dim">{i.konto ? `Søger i offentlige opslag som @${i.konto}` : 'Søger i offentlige opslag'}</p></div><span className="flex items-center gap-2 text-[14px] font-semibold"><span className="prik" style={{ background: s.farve }} />{s.t}</span></div>
         {!i.satOp ? <div className="mt-5 border-t border-kant pt-5"><h3>Sådan sætter du Bluesky op</h3><ol className="mt-2 grid list-decimal gap-2 pl-5">
@@ -31,10 +31,10 @@ export function Integrationsskaerm({ scan, scanner, ...x }: Sidehjaelp & { scan(
         : <>
           {(i.fejl || i.venterTil) && <p role="status" className="mt-4 rounded-xl bg-fersk px-4 py-3 text-[14px]">{i.fejl}{i.venterTil && ` Der prøves igen ${visTid(i.venterTil)}.`}</p>}
           <dl className="my-5 grid gap-4 sm:grid-cols-2">{[['Seneste scanning', i.seneste ? visTid(i.seneste) : 'Ikke endnu'], ['Søgninger', `${i.opgaver} forskellige`]].map(([a, b]) => <div key={a}><dt className="text-[13px] text-dim">{a}</dt><dd className="mt-0.5 font-semibold">{b}</dd></div>)}</dl>
-          <label className="mb-5 block max-w-xs text-[13px] text-dim">Automatisk søgning<select className="ind mt-1" value={i.plan} onChange={e => gem({ plan: e.target.value as Integration['plan'] }, 'Tidspunktet er gemt')}><option value="dag">Hver dag kl. 6</option><option value="time">{i.rundetid > 60 ? `Cirka ${hver(i.rundetid)}` : 'Hver time'}</option><option value="aldrig">Kun når jeg trykker Scan nu</option></select></label>
+          <label className="mb-5 block max-w-xs text-[13px] text-dim">Automatisk søgning<select className="ind mt-1" value={i.plan} onChange={e => gem({ plan: e.target.value as Integration['plan'] }, 'Tidspunktet er gemt')}><option value="aldrig">Kun når jeg trykker Scan nu</option><option value="dag">Hver dag kl. 6</option><option value="time">{i.rundetid > 60 ? `Cirka ${hver(i.rundetid)}` : 'Hver time'}</option></select></label>
           <div className="flex flex-wrap gap-2"><button className="kn kn-p" disabled={!!scanner || i.paaPause} onClick={scan}><RefreshCw size={17} className={scanner ? 'animate-spin' : ''} />{scanner ? `${scanner.faerdig} af ${scanner.ialt}` : 'Scan nu'}</button>
             <button className="kn" disabled={t} onClick={async () => { setT(true); setTest(null); try { const y = await x.lager.testBluesky(); setTest(`Forbindelsen virker. Logget ind som @${y.konto}, og en prøvesøgning gav ${y.antal} opslag.`) } catch (e) { setTest((e as Error).message) } finally { setT(false); hent() } }}>{t ? 'Tester …' : 'Test forbindelsen'}</button>
-            <button className="kn" onClick={() => gem({ paaPause: !i.paaPause }, i.paaPause ? 'Scanningen kører igen' : 'Scanningen er sat på pause')}>{i.paaPause ? <><Play size={17} />Start igen</> : <><Pause size={17} />Sæt på pause</>}</button></div>
+            {(i.plan !== 'aldrig' || i.paaPause) && <button className="kn" onClick={() => gem({ paaPause: !i.paaPause }, i.paaPause ? 'Scanningen kører igen' : 'Scanningen er sat på pause')}>{i.paaPause ? <><Play size={17} />Start igen</> : <><Pause size={17} />Sæt på pause</>}</button>}</div>
           {test && <p role="status" className="mt-3 text-[14px]">{test}</p>}</>}
       </section>
       <section className="kort mt-3.5 p-6 max-md:p-[18px]"><h2>Dagens forbrug</h2><p className="mb-3 mt-1 text-[14px] text-dim">Appens egen optælling. Dine andre værktøjer på Cloudflare deler grænserne, og de er ikke med her. Ved 95 % holder scanningen pause, til tallene nulstilles kl. 1 om natten (kl. 2 om sommeren).</p>

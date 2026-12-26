@@ -1,8 +1,8 @@
 # Kilderadar
 
-Personligt researchværktøj til lokaljournalistik. **Version 0.4: fase 4 af 6.**
+Personligt researchværktøj til lokaljournalistik. **Version 0.4.1: fase 4 af 6.**
 
-Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Appen søger selv på Bluesky hver morgen, også når computeren er slukket.
+Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Appen søger på Bluesky, når du trykker **Scan nu**.
 
 ## Den manuelle runde
 
@@ -14,7 +14,7 @@ Under **Platforme** kan du tilføje en platform, der mangler, og rette en søgea
 
 Under **Personer** kan du indsætte byrådet på én gang: `Navn; parti; kommune; rolle`, én person pr. linje. Du kan også kopiere fire kolonner fra et regneark.
 
-## Den automatiske scanning
+## Søgning på Bluesky
 
 **Sæt Bluesky op:**
 
@@ -27,7 +27,7 @@ Under **Personer** kan du indsætte byrådet på én gang: `Navn; parti; kommune
 
 Skriv aldrig koden i en chat, en mail eller her på GitHub. Brug ikke din almindelige adgangskode. Appen afviser den.
 
-**Hvornår:** Appen søger automatisk hver dag kl. 6. Vil du ikke vente, så tryk **Scan nu**. Den kan bruges hvert 5. minut. Under **Integrationer** kan du skifte til hver time eller helt slå den automatiske søgning fra og nøjes med **Scan nu**.
+**Hvornår:** Appen søger kun, når du trykker **Scan nu**. Den henter alt siden sidst, dog højst 30 dage tilbage, og kan bruges hvert 5. minut. Vil du have den til at søge selv, kan du vælge hver dag kl. 6 eller hver time under **Integrationer**.
 
 **Ret, hvad der bliver fundet:** Klik på en søgeprofil i menuen, og vælg **Ret profil**. **Prøv profilen** viser, hvad ændringen gør ved de fund, du allerede har. Under et fund kan du vælge **Vis færre af den slags**. Under **Relevans** bestemmer du, hvad der trækker et fund op.
 
@@ -37,7 +37,7 @@ Skriv aldrig koden i en chat, en mail eller her på GitHub. Brug ikke din almind
 
 - **Sager** samler opslag, noter, kontakter og en opfølgningsdato om den samme historie. Vælg **Læg i en sag** under de tre prikker på et fund, eller markér flere fund og vælg **Saml i sag**.
 - **Mulige historier** ligger øverst under **Sager**. Appen foreslår en historie, når mindst tre uafhængige afsendere nævner samme sted og emne inden for tre døgn. Grænserne kan ændres samme sted. Appen ved ikke, om oplysningerne er rigtige.
-- **Statistik** viser, hvor mange af de automatiske fund du har brugt, og hvilke søgeord der giver noget.
+- **Statistik** viser, hvor mange af fundene fra Bluesky du har brugt, og hvilke søgeord der giver noget.
 
 ## Slet et fund
 

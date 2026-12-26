@@ -78,17 +78,30 @@ describe('scanning', () => {
 
 describe('hvornår der søges', () => {
   const plan = (p: string) => gemIntegration(db, { plan: p }), naeste = async () => (await koe())[0].naeste
-  it('hver dag kl. 6 er standard, og Scan nu flytter det ikke', async () => {
-    await db.prepare(`DELETE FROM indstillinger WHERE noegle='scan_plan'`).run(); expect((await hentIntegration(E, db)).plan).toBe('dag')
+  it('kan søge hver dag kl. 6, og Scan nu flytter det ikke', async () => {
+    await plan('dag')
     await kunEt(); const b = falsk(); await trin(b, 0, false); expect(await naeste()).toBe('2026-12-27T05:00:00.000Z')
     await trin(b, 16 * 60, false); expect(b.q).toHaveLength(1); await trin(b, 17 * 60, false); expect(b.q).toHaveLength(2); expect(await naeste()).toBe('2026-12-28T05:00:00.000Z')
   })
-  it('kan slås fra, og så søges der kun med Scan nu', async () => {
-    await plan('aldrig'); await kunEt(); await plan('aldrig'); const b = falsk()
+  it('intet kald til Bluesky, før der trykkes Scan nu. Heller ikke for at opdatere kendte fund', async () => {
+    await kunEt(); await trin(falsk({ soeg: () => [post('Fensmark')] })); await plan('aldrig'); const b = falsk()
+    for (const m of [120, 1440, 5 * 1440]) for (let i = 0; i < 4; i++) await trin(b, m, false)
+    expect(b.kald).toEqual([]); await trin(b, 120); expect(b.kald.filter(k => k.endsWith('getPosts'))).toHaveLength(1)
+  })
+  it('gør en påbegyndt scanning færdig, hvis browseren lukkes', async () => {
+    await plan('aldrig'); await startScan(E, db); const t = (Date.now() - T0) / 6e4 + 1, b = falsk(), ialt = (await koe()).length
+    await trin(b, t); for (let i = 0; i < 20; i++) await trin(b, t + 1, false); expect(b.q).toHaveLength(ialt); await trin(b, t + 9999, false); expect(b.q).toHaveLength(ialt)
+  })
+  it('henter alt siden sidst, også efter en ferie og for ord uden tidligere fund', async () => {
+    await kunEt(); const fra: string[] = [], b = falsk({ soeg: (_q, s) => { fra.push(s); return [] } })
+    await trin(b); expect(fra[0]).toBe(iso(-3 * 1440)); await kunEt(); await trin(b, 12 * 1440); expect(fra[1] <= iso(0)).toBe(true); await kunEt(); await trin(b, 60 * 1440); expect(fra[2]).toBe(iso(30 * 1440))
+  })
+  it('søger kun med Scan nu som standard', async () => {
+    await db.prepare(`DELETE FROM indstillinger WHERE noegle='scan_plan'`).run(); expect((await hentIntegration(E, db)).plan).toBe('aldrig'); await kunEt(); await plan('aldrig'); const b = falsk()
     await trin(b, 5 * 1440, false); expect(b.q).toHaveLength(0)
     await startScan(E, db); const t = (Date.now() - T0) / 6e4 + 1; await trin(b, t); expect(b.q).toHaveLength(1); await trin(b, t + 1440, false); expect(b.q).toHaveLength(1)
   })
-  it('nye ord venter til næste planlagte scanning', async () => { await plan('aldrig'); await db.prepare('DELETE FROM scanningskoe').run(); await synkroniserKoe(db); expect((await koe('AND naeste<\'9999\'')).length).toBe(0) })
+  it('nye ord venter til næste scanning', async () => { await plan('aldrig'); await db.prepare('DELETE FROM scanningskoe').run(); await synkroniserKoe(db); expect((await koe('AND naeste<\'9999\'')).length).toBe(0) })
   it('afviser ukendte valg', async () => { await expect(plan('minut')).rejects.toThrow() })
   it('henter et helt døgns opslag, også når der er mange', async () => {
     await kunEt(); const P = [...Array(140)].map((_, i) => post('Fensmark nr ' + i, { tid: iso(-5 - i * 10) }))

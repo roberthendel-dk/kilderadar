@@ -1,5 +1,9 @@
 # Testrapport
 
+## Version 0.4.1, 26. december 2026
+
+Der søges kun med Scan nu (B-38, B-40 og B-49). 173 automatiske tests og browsertest af fase 3 og 4 er bestået. Det er testet, at Cron ikke kalder Bluesky i fem døgn uden klik, at en afbrudt scanning gøres færdig, og at en søgning efter en pause henter alt siden sidst. Afprøvet mod en efterligning af Bluesky.
+
 ## Fase 4, 26. december 2026
 
 | Nr. | Test | Resultat |

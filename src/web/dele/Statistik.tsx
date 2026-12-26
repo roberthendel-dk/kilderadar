@@ -30,10 +30,10 @@ export function Statistikskaerm(x: Sidehjaelp) {
   if (!s) return <p role="status" className="text-dim">Henter …</p>
   const behandlet = s.ialt - s.ulaest
   return <div className="max-w-[900px]">
-    <div className="flex flex-wrap items-end justify-between gap-4"><div><h1>Statistik</h1><p className="mt-1.5 max-w-[60ch] text-dim">Se, om den automatiske søgning giver noget, du kan bruge.</p></div>
+    <div className="flex flex-wrap items-end justify-between gap-4"><div><h1>Statistik</h1><p className="mt-1.5 max-w-[60ch] text-dim">Se, om søgningen på Bluesky giver noget, du kan bruge.</p></div>
       <div className="flex gap-1.5" role="group" aria-label="Periode">{STATISTIKDAGE.map(n => <button key={n} className="chip" aria-pressed={dage === n} onClick={() => setDage(n)}>{n} dage</button>)}</div></div>
-    <section className="kort mt-6 p-6 max-md:p-[18px]"><h2>Fund fra den automatiske søgning</h2>
-      {s.ialt ? <><p className="mt-2 max-w-[62ch] text-[17px]">Du har brugt <b className="font-semibold">{s.brugt} af {s.ialt}</b> fund. {s.irrelevant > 0 && `${s.irrelevant} var irrelevante. `}{s.ulaest > 0 && `${s.ulaest} er ikke læst endnu.`}</p><Dage pr={s.pr} /></> : <p className="mt-2 text-dim">Der er ingen automatiske fund i perioden. Tryk Scan nu på overblikket, eller se under Integrationer, om Bluesky er sat op.</p>}
+    <section className="kort mt-6 p-6 max-md:p-[18px]"><h2>Fund fra Bluesky</h2>
+      {s.ialt ? <><p className="mt-2 max-w-[62ch] text-[17px]">Du har brugt <b className="font-semibold">{s.brugt} af {s.ialt}</b> fund. {s.irrelevant > 0 && `${s.irrelevant} var irrelevante. `}{s.ulaest > 0 && `${s.ulaest} er ikke læst endnu.`}</p><Dage pr={s.pr} /></> : <p className="mt-2 text-dim">Der er ingen fund fra Bluesky i perioden. Tryk Scan nu på overblikket, eller se under Integrationer, om Bluesky er sat op.</p>}
       <p className="mt-5 max-w-[66ch] text-[13px] text-dim">Et fund tæller som brugt, når det har bogmærke, ligger i en sag eller har en status som Interessant, Til opfølgning eller Publiceret.{(s.egne > 0 || s.historier > 0) && ` I perioden har du også selv gemt ${s.egne} opslag og oprettet ${s.historier === 1 ? '1 sag' : `${s.historier} sager`}.`}</p>
     </section>
     <Tabel titel="Søgeprofiler" navn="Profil" l={s.profiler} tom="Der er ingen fund i perioden." />

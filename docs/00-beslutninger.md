@@ -61,9 +61,9 @@ Går forud for prompten og kravspecifikationen. Status efter fase 4, 26. decembe
 - **B-35 "Høj aktivitet" kræver mindst 30 fund på 30 dage** at sammenligne med. Før det vises mærket ikke på rigtige fund.
 - **B-36 Mindste aktivitet pr. søgeprofil er udeladt.** Et opslag uden reaktioner kan være den bedste historie. Aktivitet indgår i scoren.
 - **B-37 Notifikationer pr. profil** vises først i fase 5, hvor de bliver bygget.
-- **B-38 Automatisk søgning hver dag kl. 6 dansk tid.** Ønsket af brugeren 26. december 2026. Erstatter hvert 15. minut. Under Integrationer kan der skiftes til hver time eller kun **Scan nu**. Valget gælder alle søgeprofiler, så "Hvor tit?" er fjernet fra profilen.
+- **B-38 Der søges kun, når brugeren trykker Scan nu.** Ønsket af brugeren 26. december 2026. Erstatter først hvert 15. minut og siden hver dag kl. 6. Under Integrationer kan der stadig vælges hver dag kl. 6 eller hver time. Valget gælder alle søgeprofiler. Lukkes browseren under en scanning, gør serveren den færdig.
 - **B-39 Søgninger bladrer tilbage.** Ved én daglig søgning kan et ord have flere end 25 nye opslag. Appen henter derfor videre, til hele perioden er dækket, dog højst omkring 500 opslag pr. ord pr. runde. Fulgte profiler hentes med de 20 nyeste opslag uden at bladre.
-- **B-40 Kendte fund opdateres stadig løbende.** Reaktioner og slettede opslag kontrolleres højst én gang i timen pr. fund. Det er opslag på kendte fund og ikke nye søgninger.
+- **B-40 Kendte fund opdateres sammen med søgningen.** Reaktioner og slettede opslag kontrolleres under Scan nu, højst én gang i timen pr. fund. Et opslag, der slettes på Bluesky, tømmes derfor først ved en senere scanning. Søges der automatisk, sker det løbende.
 - **B-41 Fase 4 er bygget uden at vente på 14 dages måling.** Ønsket af brugeren 26. december 2026. Målingen ligger nu i appen under Statistik.
 - **B-42 Et forslag kræver samme sted og samme emne** fra mindst 3 uafhængige afsendere inden for 72 timer. Begge grænser kan ændres. Emner er ord fra emneprofiler og signalord. Ord, der også er institutioner, fx "kommune" og "politi", tæller ikke, fordi de går igen i alt lokalstof.
 - **B-43 Uafhængige afsendere tælles forsigtigt.** Samme afsender, samme navn på to platforme, næsten ens tekst og samme link uden egne ord tæller som én. Ukendte afsendere i samme gruppe tæller som én. Reglen kan ikke se, om to personer kender hinanden, og det står i appen.
@@ -72,6 +72,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 4, 26. decembe
 - **B-46 Mønstre findes efter scanningen** i et særskilt trin. Databasen finder kandidaterne, og Workeren læser højst 80 opslag.
 - **B-47 Et fund er "brugt",** når det har bogmærke, ligger i en sag eller har en status som Interessant, Til opfølgning, Under research, Artikelidé eller Publiceret. Statistikken går højst 30 dage tilbage, fordi irrelevante fund slettes derefter.
 - **B-48 Slettes en sag, bliver opslagene.** Sagens egne noter og kontakter slettes. Fund i en sag eller med en kontakt ryddes aldrig op automatisk.
+- **B-49 Der søges fra sidste scanning og frem,** dog højst 30 dage tilbage. Første gang er det 3 dage. Ellers ville opslag gå tabt, når der går lang tid mellem to scanninger.
 
 ## Konflikter i kravene, og hvordan de er løst
 

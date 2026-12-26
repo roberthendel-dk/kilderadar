@@ -44,7 +44,7 @@ export async function regelaendring(db: D1Database, omregn = true) {
   ])
   await synkroniserKoe(db)
 }
-export const laesPlan = (v?: string): Scanplan => (v === 'time' || v === 'aldrig' ? v : 'dag')
+export const laesPlan = (v?: string): Scanplan => (v === 'time' || v === 'dag' ? v : 'aldrig')
 /** Hvornår en færdig søgning skal gentages automatisk */
 export const naesteGang = (p: Scanplan, nu: number) => (p === 'time' ? iso(nu + TIME) : p === 'dag' ? iso(naesteKl6(nu)) : '9999-12-31T00:00:00.000Z')
 export async function synkroniserKoe(db: D1Database) {
@@ -189,15 +189,18 @@ export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date
 
   const taget = await tag(db, `'ord','konto'`, PR_MINUT, nu), opg = taget.filter(o => o.forsoeg <= 8)
   // En opgave, der bliver ved med at gå galt, må ikke spærre for resten
-  if (opg.length < taget.length) await db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=? WHERE forsoeg>8').bind(iso(nu + TIME)).run()
+  if (opg.length < taget.length) await db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=? WHERE forsoeg>8').bind(plan === 'aldrig' ? naesteGang(plan, nu) : iso(nu + TIME)).run()
+  // Uden automatisk søgning rører baggrundsjobbet kun Bluesky for at gøre en påbegyndt scanning færdig
+  if (!manuel && plan === 'aldrig' && !taget.length) return nej(null)
   const b = new Bluesky(env, db, hent), k = await klar(db, v.regelversion)
   const svar = await Promise.all(opg.map(async o => {
     // Lidt overlap, fordi Bluesky kan være et øjeblik om at registrere et opslag
-    const siden = iso(Math.max(nu - 3 * DAG, o.seneste_id ? Date.parse(o.seneste_id) - 15 * 6e4 : 0))
+    // Første gang tre dage, siden fra sidst, dog højst 30 dage
+    const siden = iso(o.seneste_id ? Math.max(nu - 30 * DAG, Date.parse(o.seneste_id) - 15 * 6e4) : nu - 3 * DAG)
     try {
       const { l, fuld } = o.opgave === 'ord' ? await b.soeg(o.noegle, siden, o.til) : { l: await b.konto(o.noegle), fuld: false }
-      return { o, l: l.filter(x => x.tid >= siden && (!o.til || x.tid < o.til)), fuld, e: null }
-    } catch (e) { if (!(e instanceof BskyFejl)) throw e; return { o, l: [] as Opslag[], fuld: false, e } }
+      return { o, l: l.filter(x => x.tid >= siden && (!o.til || x.tid < o.til)), fuld, e: null, siden }
+    } catch (e) { if (!(e instanceof BskyFejl)) throw e; return { o, l: [] as Opslag[], fuld: false, e, siden } }
   }))
   // Nyeste først. Det, der ikke er plads til i dette trin, hentes igen i det næste
   const tider = svar.flatMap(s => s.l.map(x => x.tid)).sort().reverse(), loft = tider[MAKS_OPSLAG - 1] ?? ''
@@ -224,7 +227,7 @@ export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date
       st.push(...indsaet(db, o, u, t)); nye++
     }
   }
-  for (const { o, l, e } of svar) {
+  for (const { o, l, e, siden } of svar) {
     if (e) st.push(db.prepare('UPDATE scanningskoe SET laast_til=NULL,naeste=? WHERE id=?').bind(e.kode === 'graense' ? e.venterTil! : iso(nu + VENT[Math.min(o.forsoeg, VENT.length) - 1] * 6e4), o.id))
     else {
       // Blev en opdelt søgning først færdig længe efter, tages det nyeste med det samme
@@ -232,7 +235,7 @@ export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date
       st.push(flere.has(o.id)
         // Et millisekund ekstra, så to opslag fra samme øjeblik begge kommer med
         ? db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=?,til=?,top=?,sider=sider+1 WHERE id=?').bind(t, bund === '9999' ? null : l.length ? iso(Date.parse(bund) + 1) : bund, top || null, o.id)
-        : db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=?,til=NULL,top=NULL,sider=0,seneste_id=? WHERE id=?').bind(o.top && o.top < iso(nu - 2 * TIME) ? t : naesteGang(plan, nu), [top, o.seneste_id ?? ''].sort()[1] || null, o.id))
+        : db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=?,til=NULL,top=NULL,sider=0,seneste_id=? WHERE id=?').bind(o.top && o.top < iso(nu - 2 * TIME) ? t : naesteGang(plan, nu), [top, o.seneste_id ?? ''].sort()[1] || siden, o.id))
     }
   }
   if (opg.length && svar.some(s => !s.e)) st.push(saet(db, 'seneste_scanning', t), ...(v.moenstre_venter === '1' ? [] : [saet(db, 'moenstre_venter', '1')]))
@@ -243,7 +246,8 @@ export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date
   if (opg.length && besked !== (v.bluesky_fejl ?? '')) st.push(saet(db, 'bluesky_fejl', besked))
   if (nye || (fejl && besked !== v.bluesky_fejl)) st.push(db.prepare('INSERT INTO scanningslog(start,resultat,soegninger,nye,fejl) VALUES(?,?,?,?,?)').bind(t, fejl ? 'fejl' : 'ok', opg.length, nye, besked || null))
   if (st.length) await db.batch(st)
-  if (!manuel && !fejl) try { await opdater(db, b, k, nu) } catch (e) { if (!(e instanceof BskyFejl)) throw e }
+  // Nye tal for kendte fund følger søgningen: med Scan nu, når der ikke søges automatisk
+  if (manuel === (plan === 'aldrig') && !fejl) try { await opdater(db, b, k, nu) } catch (e) { if (!(e instanceof BskyFejl)) throw e }
   f.kald += b.kald
   const tilbage = manuel ? (await db.prepare(`SELECT count(*) n FROM scanningskoe WHERE opgave IN('ord','konto') AND naeste<=? AND laast_til IS NULL`).bind(iso(nu)).first<number>('n')) ?? 0 : 0
   return { tilbage: fejl && fejl.kode !== 'midlertidig' && fejl.kode !== 'format' ? 0 : tilbage, nye, fejl: besked || null }

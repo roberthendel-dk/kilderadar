@@ -196,7 +196,7 @@ export async function startDemo(): Promise<Lager> {
     async omregn() { return 0 },
     async integration() {
       const o = opgaver()
-      return { satOp: true, paaPause: data.scan.pause, konto: 'demo.eksempel', fejl: null, venterTil: null, seneste: data.scan.seneste, opgaver: o.length, plan: data.scan.plan ?? 'dag', rundetid: rundetid(o.length), igang: 0, log: [...data.log].reverse(), ignorerede: [...data.ignorerede], oprydning: { ...data.oprydning },
+      return { satOp: true, paaPause: data.scan.pause, konto: 'demo.eksempel', fejl: null, venterTil: null, seneste: data.scan.seneste, opgaver: o.length, plan: data.scan.plan ?? 'aldrig', rundetid: rundetid(o.length), igang: 0, log: [...data.log].reverse(), ignorerede: [...data.ignorerede], oprydning: { ...data.oprydning },
         forbrug: [{ navn: 'Skrevne rækker', antal: 11240, graense: 100000 }, { navn: 'Læste rækker', antal: 402300, graense: 5000000 }, { navn: 'Kald til appen', antal: 1610, graense: 100000 }, { navn: 'Kald til Bluesky', antal: 2980, graense: null }] }
     },
     async gemIntegration(i) { if (i.paaPause !== undefined) data.scan.pause = i.paaPause; if (i.plan) data.scan.plan = i.plan; Object.assign(data.oprydning, i.oprydning); await gem() },

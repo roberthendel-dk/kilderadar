@@ -103,6 +103,10 @@ export const MIGRERINGER: string[][] = [[
   `CREATE INDEX kontakt_fund ON kontaktpersoner(fund_id)`,
   // Se de fund igennem, der allerede er der
   `INSERT OR REPLACE INTO indstillinger VALUES('moenstre_venter','1')`,
+], [
+  // Version 0.4.1: der søges kun, når brugeren trykker Scan nu
+  `INSERT OR REPLACE INTO indstillinger VALUES('scan_plan','aldrig')`,
+  `UPDATE scanningskoe SET naeste='9999-12-31T00:00:00.000Z',til=NULL,top=NULL,sider=0 WHERE opgave IN('ord','konto')`,
 ]]
 
 let klar: Promise<void> | null = null
