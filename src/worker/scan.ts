@@ -4,6 +4,7 @@ import { STANDARDVAEGTE } from '../faelles/standard'
 import { normaliser } from '../faelles/tekst'
 import { naesteKl6 } from '../faelles/tid'
 import { Bluesky, BskyFejl, erSatOp, type BskyEnv, type Hent, type Opslag } from './bluesky'
+import { koerMoenstre } from './sager'
 import { andel, hentForbrug, type Forbrug } from './taeldb'
 
 type R = Record<string, any>
@@ -106,6 +107,7 @@ export async function omregnTrin(db: D1Database, nu = Date.now()): Promise<numbe
     st.push(...skrivVurdering(db, x.id, v))
   }
   const slut = r.results.length < OMREGN
+  if (slut) st.push(saet(db, 'moenstre_venter', '1'))
   st.push(slut ? db.prepare('DELETE FROM scanningskoe WHERE id=? AND seneste_id IS ?').bind(opg.id, opg.seneste_id) : db.prepare('UPDATE scanningskoe SET seneste_id=? WHERE id=? AND seneste_id IS ?').bind(String(r.results.at(-1)!.id), opg.id, opg.seneste_id))
   await db.batch(st)
   return slut ? 0 : (await db.prepare('SELECT count(*) n FROM fund WHERE id<? AND registreret>?').bind(r.results.at(-1)!.id, iso(nu - 90 * DAG)).first<number>('n')) ?? 0
@@ -129,11 +131,11 @@ export async function ryd(db: D1Database, nu = Date.now()) {
   const v = await hentValg(db, ['ryd_irrelevant', 'ryd_laest']), ir = Number(v.ryd_irrelevant) || 30, la = Number(v.ryd_laest) || 90
   const l = await db.prepare(`SELECT f.id,f.platform_id,f.ekstern_id FROM fund f JOIN arbejde a ON a.fund_id=f.id WHERE f.manuel=0 AND f.registreret<?1 AND a.gemt=0 AND a.opfoelgning IS NULL
     AND ((a.status='irrelevant' AND a.aendret<?1) OR (a.status IN('ulaest','laest') AND f.registreret<?2))
-    AND NOT EXISTS(SELECT 1 FROM noter n WHERE n.fund_id=f.id) AND NOT EXISTS(SELECT 1 FROM fund_tags t WHERE t.fund_id=f.id) AND NOT EXISTS(SELECT 1 FROM sag_fund s WHERE s.fund_id=f.id) ORDER BY f.registreret LIMIT 100`).bind(iso(nu - ir * DAG), iso(nu - la * DAG)).all<{ id: number }>()
+    AND NOT EXISTS(SELECT 1 FROM noter n WHERE n.fund_id=f.id) AND NOT EXISTS(SELECT 1 FROM fund_tags t WHERE t.fund_id=f.id) AND NOT EXISTS(SELECT 1 FROM sag_fund s WHERE s.fund_id=f.id) AND NOT EXISTS(SELECT 1 FROM kontaktpersoner k WHERE k.fund_id=f.id) ORDER BY f.registreret LIMIT 100`).bind(iso(nu - ir * DAG), iso(nu - la * DAG)).all<{ id: number }>()
   const n = await db.prepare('SELECT count(*) n FROM fund WHERE manuel=0 AND registreret>?').bind(iso(nu - 30 * DAG)).first<number>('n') ?? 0
   const median = n >= 30 ? await db.prepare('SELECT svar FROM fund WHERE manuel=0 AND registreret>? ORDER BY svar LIMIT 1 OFFSET ?').bind(iso(nu - 30 * DAG), n >> 1).first<number>('svar') : null
   const st = [
-    db.prepare('DELETE FROM scanningslog WHERE start<?').bind(iso(nu - 14 * DAG)), db.prepare('DELETE FROM aktivitet WHERE maalt<?').bind(iso(nu - 30 * DAG)),
+    db.prepare(`DELETE FROM sagsforslag WHERE coalesce(aendret,oprettet)<?`).bind(iso(nu - 30 * DAG)), db.prepare('DELETE FROM scanningslog WHERE start<?').bind(iso(nu - 14 * DAG)), db.prepare('DELETE FROM aktivitet WHERE maalt<?').bind(iso(nu - 30 * DAG)),
     db.prepare('DELETE FROM huskede_id WHERE slettet<?').bind(iso(nu - 180 * DAG)), db.prepare('DELETE FROM kvoteforbrug WHERE dag<?').bind(iso(nu - 60 * DAG).slice(0, 10)),
     ...(l.results.length ? sletFund(db, l.results.map(x => x.id)) : []),
   ]
@@ -168,11 +170,16 @@ const MAKS_SIDER = 20
  */
 export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date.now(), hent, manuel = false }: { nu?: number; hent?: Hent; manuel?: boolean } = {}): Promise<Trin> {
   const satOp = erSatOp(env)
-  const v = await hentValg(db, ['regelversion', 'bluesky_pause', 'bluesky_venter', 'bluesky_fejl', 'koe_klar', 'scan_plan']), plan = laesPlan(v.scan_plan)
+  const v = await hentValg(db, ['regelversion', 'bluesky_pause', 'bluesky_venter', 'bluesky_fejl', 'koe_klar', 'scan_plan', 'moenstre_venter']), plan = laesPlan(v.scan_plan)
   if (!v.koe_klar) await db.batch([saet(db, 'koe_klar', '1')]).then(() => synkroniserKoe(db))
   if (!manuel) {
     if ((await tag(db, `'ryd'`, 1, nu)).length) { await ryd(db, nu); await db.prepare(`UPDATE scanningskoe SET naeste=?,laast_til=NULL,forsoeg=0 WHERE opgave='ryd'`).bind(iso(nu + TIME)).run(); return { tilbage: 0, nye: 0, fejl: null } }
     if ((await tag(db, `'omregn'`, 1, nu)).length) { await omregnTrin(db, nu); await db.prepare(`UPDATE scanningskoe SET laast_til=NULL WHERE opgave='omregn'`).run(); return { tilbage: 0, nye: 0, fejl: null } }
+  }
+  // Mulige historier findes, når der er ro på, så et trin aldrig både søger og leder efter mønstre
+  if (!manuel && v.moenstre_venter === '1') {
+    const venter = satOp && v.bluesky_pause !== '1' && (await db.prepare(`SELECT EXISTS(SELECT 1 FROM scanningskoe WHERE (opgave IN('ord','konto') AND naeste<=?) OR opgave='omregn') n`).bind(iso(nu)).first<number>('n'))
+    if (!venter) { await koerMoenstre(db, nu); return { tilbage: 0, nye: 0, fejl: null } }
   }
   const nej = (fejl: string | null) => ({ tilbage: 0, nye: 0, fejl })
   if (!satOp) return nej('Bluesky er ikke sat op endnu.')
@@ -228,7 +235,7 @@ export async function koer(env: BskyEnv, db: D1Database, f: Forbrug, { nu = Date
         : db.prepare('UPDATE scanningskoe SET laast_til=NULL,forsoeg=0,naeste=?,til=NULL,top=NULL,sider=0,seneste_id=? WHERE id=?').bind(o.top && o.top < iso(nu - 2 * TIME) ? t : naesteGang(plan, nu), [top, o.seneste_id ?? ''].sort()[1] || null, o.id))
     }
   }
-  if (opg.length && svar.some(s => !s.e)) st.push(saet(db, 'seneste_scanning', t))
+  if (opg.length && svar.some(s => !s.e)) st.push(saet(db, 'seneste_scanning', t), ...(v.moenstre_venter === '1' ? [] : [saet(db, 'moenstre_venter', '1')]))
   if (fejl?.kode === 'graense') st.push(saet(db, 'bluesky_venter', fejl.venterTil!))
   // Forkert login prøves kun igen hver halve time, så kontoen ikke bliver låst
   if (fejl?.kode === 'login') st.push(saet(db, 'bluesky_venter', iso(nu + 30 * 6e4)))

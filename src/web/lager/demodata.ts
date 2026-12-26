@@ -1,4 +1,4 @@
-import type { Fund, Kilde, Note, Person, Platform, Regelsaet } from '../../faelles/typer'
+import type { Fund, Kontakt, Sagsstatus, Kilde, Note, Person, Platform, Regelsaet } from '../../faelles/typer'
 import { PLATFORMNAVN } from '../../faelles/link'
 import { PLATFORMTYPER } from '../../faelles/platforme'
 import { goerKlar, vurder } from '../../faelles/regler'
@@ -12,6 +12,9 @@ const RAA: K[] = [
   { t: .4, afsenderNavn: 'Mette Skovgård', afsenderHandle: '@mskov.eksempel', tekst: 'Ved nogen, hvorfor Lærkebakkens Børnehus lukker før tid?\nVi har fået brev i dag om lukning af børnehuset allerede til marts. Der er 40 børn, og ingen kan svare på, hvor de skal hen. Flere forældre i Fensmark vil samles til et borgermøde på torsdag.', svar: 23, reaktioner: 41, delinger: 12 },
   { t: 1.2, platform: 'facebook', manuel: true, forum: 'Os i Klinteby', afsenderNavn: 'Bent (fornavn i gruppen)', overskrift: 'Bækken ved Møllevej er helt orange', tekst: 'Bækken ved Møllevej er helt orange igen her til morgen, og det lugter. Er der nogen, der har ringet til kommunen? Mistanke om forurening ved Haslev.', status: 'interessant', n: ['Ring til miljøafdelingen, når de åbner kl. 9. Spørg, om der er taget vandprøver.'], tags: ['miljø'] },
   { t: 3, afsenderNavn: 'Sofie Agger', afsenderHandle: '@sagger.eksempel', tekst: 'Er strømmen også gået i Rønnebæk? Her har der været mørkt siden klokken fem.', svar: 14, reaktioner: 6, delinger: 2 },
+  { t: 5, afsenderNavn: 'Rasmus Toft Eng', afsenderHandle: '@rtoft.eksempel', tekst: 'Nu også os. Vores datter skal flytte børnehave til marts, fordi børnehuset i Fensmark lukker. Vi fik det at vide i et brev uden varsel.', svar: 11, reaktioner: 19, delinger: 3 },
+  { t: 7, afsenderNavn: 'Fensmark Forældrenetværk', afsenderHandle: '@fforaeldre.eksempel', tekst: 'Vi samler ind mod lukningen af børnehuset i Fensmark. Kom til borgermøde på torsdag klokken 19 i hallen, og tag naboen med.', svar: 6, reaktioner: 34, delinger: 21 },
+  { t: 8, afsenderNavn: 'Dorte Kvist', afsenderHandle: '@dkvist.eksempel', tekst: 'Vi samler ind mod lukningen af børnehuset i Fensmark. Kom til borgermøde på torsdag klokken 19 i hallen, og tag naboen med!', svar: 0, reaktioner: 2, delinger: 0, status: 'laest' },
   { t: 11, afsenderNavn: 'Jonas Riis', afsenderHandle: '@jriis.eksempel', tekst: 'Tredje ulykke på en måned i det samme kryds uden for Næstved. Kommunen sagde i sommer, at der ville komme lys. Der er stadig kun to vigepligtsskilte.', svar: 9, reaktioner: 28, delinger: 6, status: 'opfoelgning', opf: 0, n: ['Søg aktindsigt i trafiktællinger og borgerhenvendelser om krydset.', 'Tal med en nabo. Måske ham, der skrev opslaget?'], tags: ['trafik', 'aktindsigt'] } as K,
   { t: 14, afsenderNavn: 'Karrebæk Kystlaug', afsenderHandle: '@kystlaug.eksempel', tekst: 'Så er underskrifterne afleveret: 612 navne mod det nye parkeringsgebyr i Karrebæksminde. Nu venter vi på svar fra udvalget.', svar: 4, reaktioner: 17, delinger: 3, status: 'laest', gemt: true },
   { t: 16, afsenderNavn: 'Anna Lund', afsenderHandle: '@annal.eksempel', tekst: 'Gratis nytårskoncert i forsamlingshuset i Rønnede på mandag. Koret mangler stadig to tenorer, hvis nogen har mod på det.', svar: 1, reaktioner: 8, delinger: 1, status: 'laest' },
@@ -37,7 +40,7 @@ export function vurderDemo(f: Fund, r: Regelsaet, nu = new Date()): Fund {
   const v = vurder(goerKlar(r), { tekst: [f.overskrift, f.tekst].filter(Boolean).join('\n'), tid: f.offentliggjort, svar: f.svar, reaktioner: f.reaktioner, delinger: f.delinger, manuel: f.manuel }, nu)
   return { ...f, match: v.match, personer: v.personer.map(id => ({ id, navn: r.personer.find(p => p.id === id)!.navn })), score: v.score, forklaring: v.score === null ? null : v.forklaring, hoejAktivitet: v.hoejAktivitet }
 }
-const NUL = { traadUrl: null, afsenderNavn: null, afsenderHandle: null, afsenderUrl: null, forum: null, overskrift: null, tekst: null, svar: null, reaktioner: null, delinger: null, manuel: false, hoejAktivitet: false, status: 'ulaest' as const, gemt: false, tags: [], match: [], personer: [], forklaring: null, score: null, slettet: null, opfoelgning: null, antalNoter: 0, billede: null, linkTitel: null, linkUrl: null }
+const NUL = { traadUrl: null, afsenderNavn: null, afsenderHandle: null, afsenderUrl: null, forum: null, overskrift: null, tekst: null, svar: null, reaktioner: null, delinger: null, manuel: false, hoejAktivitet: false, status: 'ulaest' as const, gemt: false, tags: [], match: [], personer: [], sager: [], forklaring: null, score: null, slettet: null, opfoelgning: null, antalNoter: 0, billede: null, linkTitel: null, linkUrl: null }
 export function demoReserve(nr: number, id: number, r: Regelsaet, nu = new Date()): Fund | null {
   const k = RESERVE[nr]
   if (!k) return null
@@ -80,3 +83,13 @@ export const DEMOPERSONER: Person[] = [
   { id: 1, navn: 'Ellen Falkenberg', rolle: 'Formand for skoleudvalget', parti: 'Kystlisten', kommune: 'Næstved', profiler: [{ id: 1, url: 'demo:k14', platform: 'facebook', paaRunden: true, foelg: 'nej' }, { id: 2, url: 'demo:p2', platform: 'instagram', paaRunden: false, foelg: 'nej' }], navneformer: [], flertydigt: false, aktiv: true },
   { id: 2, navn: 'Mogens Tranekær', rolle: 'Medlem af byrådet', parti: 'Landsbylisten', kommune: 'Faxe', profiler: [{ id: 3, url: 'demo:p3', platform: 'x', paaRunden: false, foelg: 'nej' }, { id: 4, url: 'demo:p4', platform: 'bluesky', paaRunden: false, foelg: 'match' }], navneformer: [], flertydigt: false, aktiv: true },
 ]
+
+export interface Demosag { id: number; titel: string; status: Sagsstatus; opfoelgning: string | null; oprettet: string; aendret: string; fund: number[] }
+export function lavDemosager(fund: Fund[], nu = new Date()): { sager: Demosag[]; sagsnoter: (Note & { sag: number })[]; kontakter: (Kontakt & { fund?: number; sag?: number })[] } {
+  const t = new Date(+nu - 9 * 36e5).toISOString(), f = (s: string) => fund.find(x => x.tekst?.includes(s) || x.overskrift?.includes(s))!.id
+  return {
+    sager: [{ id: 1, titel: 'Det farlige kryds ved Omvejen', status: 'research', opfoelgning: plusDage(dag(nu), 1), oprettet: t, aendret: t, fund: [f('Tredje ulykke')] }, { id: 2, titel: 'Bryggeriet, der lukker', status: 'artikelide', opfoelgning: null, oprettet: t, aendret: t, fund: [f('Vi lukker bryggeriet')] }],
+    sagsnoter: [{ id: 1001, sag: 1, tekst: 'Vinkel: Hvad lovede kommunen i sommer, og hvad er der sket siden?', oprettet: t, aendret: t }],
+    kontakter: [{ id: 1, sag: 1, navn: 'Lone Birk (opdigtet)', rolle: 'Nabo til krydset', telefon: null, mail: 'lone@eksempel.dk' }],
+  }
+}

@@ -1,6 +1,6 @@
 import { memo, type HTMLAttributes, type Ref } from 'react'
 import { DropdownMenu } from 'radix-ui'
-import { Archive, Bookmark, Check, ExternalLink, EyeOff, Flag, Heart, Link, ListX, MessageCircle, MessagesSquare, MoreHorizontal, NotebookPen, Repeat2, Trash2, TrendingUp, User } from 'lucide-react'
+import { Archive, Bookmark, Check, ExternalLink, EyeOff, Flag, Folder, FolderPlus, Heart, Link, ListX, MessageCircle, MessagesSquare, MoreHorizontal, NotebookPen, Repeat2, Trash2, TrendingUp, User } from 'lucide-react'
 import { ARKIVSTATUS, STATUSNAVN, type Fund, type Profil } from '../../faelles/typer'
 import { fremhaev, titel } from '../../faelles/tekst'
 import { visDato, visTid } from '../../faelles/tid'
@@ -23,6 +23,7 @@ export function Etiketter({ f, profiler }: { f: Fund; profiler: Profil[] }) {
   return <>
     {p.map(p => <span key={p.id} className="tag"><span className="prik" style={{ background: p.farve }} />{p.navn}</span>)}
     {f.personer.map(p => <span key={'p' + p.id} className="tag !bg-himmel"><User size={13} aria-hidden />{p.navn}</span>)}
+    {f.sager.map(s => <span key={'s' + s.id} className="tag !bg-felt"><Folder size={13} aria-hidden />{s.titel}</span>)}
     {f.tags.map(t => <span key={t} className="tag !bg-felt">{t}</span>)}
   </>
 }
@@ -37,6 +38,7 @@ export interface Handlinger {
   kopier(f: Fund): void
   slet(f: Fund): void
   faerre(f: Fund): void
+  sag(f: Fund): void
   vaelg(id: number): void
   demolink: (() => void) | null
 }
@@ -97,6 +99,7 @@ export const Kort = memo(function Kort({ f, profiler, h, aktiv, valg }: { f: Fun
             <DropdownMenu.Portal><DropdownMenu.Content className="menu" align="end" sideOffset={4} collisionPadding={12}>
               {!f.slettet && punkt(<Link size={16} />, 'Kopiér link', () => h.kopier(f))}
               {punkt(<NotebookPen size={16} />, 'Skriv en note', () => h.aabn(f, true))}
+              {punkt(<FolderPlus size={16} />, 'Læg i en sag', () => h.sag(f))}
               {punkt(<Check size={16} />, ny ? 'Markér som læst' : 'Markér som ulæst', () => h.laest(f))}
               {punkt(<Archive size={16} />, f.status === 'arkiveret' ? 'Tag ud af arkivet' : 'Arkivér', () => h.arkiver(f))}
               {!f.slettet && (f.match.length > 0 || !f.manuel) && punkt(<ListX size={16} />, 'Vis færre af den slags', () => h.faerre(f))}

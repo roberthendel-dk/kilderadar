@@ -1,4 +1,5 @@
-import type { Aendring, Detalje, Foer, Indstillinger, Integration, KildeInd, Kildeside, Note, Person, PersonInd, PlatformInd, Proeve, ProfilFuld, ProfilInd, Relevans, Resultat, NytFund, Overblik, Side, Spoergsmaal, Trin } from '../../faelles/typer'
+import type { Graenser } from '../../faelles/moenstre'
+import type { Ejer, Kontakt, KontaktInd, Sagsdetalje, Sagsside, Sagsstatus, Statistik, Aendring, Detalje, Foer, Indstillinger, Integration, KildeInd, Kildeside, Note, Person, PersonInd, PlatformInd, Proeve, ProfilFuld, ProfilInd, Relevans, Resultat, NytFund, Overblik, Side, Spoergsmaal, Trin } from '../../faelles/typer'
 
 /** Alt, hvad brugerfladen må gøre med data. Findes i to udgaver: serveren og demoen. */
 export interface Lager {
@@ -11,7 +12,7 @@ export interface Lager {
   gendan(foer: Foer[]): Promise<void>
   alleLaest(s: Spoergsmaal): Promise<Foer[]>
   tilfoej(n: NytFund): Promise<number>
-  nyNote(fund: number, tekst: string): Promise<Note>
+  nyNote(ejer: Ejer, tekst: string): Promise<Note>
   retNote(id: number, tekst: string): Promise<Note>
   sletNote(id: number): Promise<void>
   tags(fund: number, tags: string[]): Promise<string[]>
@@ -44,6 +45,22 @@ export interface Lager {
   scanTrin(): Promise<Trin>
   ignorer(fund: number): Promise<void>
   fjernIgnorer(id: number): Promise<void>
+  sager(): Promise<Sagsside>
+  sag(id: number): Promise<Sagsdetalje>
+  nySag(s: { titel: string; ider?: number[]; forslag?: number }): Promise<number>
+  retSag(id: number, s: { titel?: string; status?: Sagsstatus; opfoelgning?: string | null }): Promise<void>
+  /** Opslagene bliver liggende. Sagens egne noter og kontakter slettes */
+  sletSag(id: number): Promise<void>
+  laegISag(id: number, ider: number[], forslag?: number): Promise<void>
+  tagUdAfSag(id: number, ider: number[]): Promise<void>
+  saetForslag(id: number, tilstand: 'ny' | 'afvist'): Promise<void>
+  gemGraenser(g: Graenser): Promise<void>
+  /** Leder efter mulige historier i de seneste fund */
+  moenstre(): Promise<void>
+  nyKontakt(ejer: Ejer, k: KontaktInd): Promise<Kontakt>
+  retKontakt(id: number, k: KontaktInd): Promise<Kontakt>
+  sletKontakt(id: number): Promise<void>
+  statistik(dage: number): Promise<Statistik>
   indstillinger(): Promise<Indstillinger>
   gemIndstillinger(i: Indstillinger): Promise<Indstillinger>
 }

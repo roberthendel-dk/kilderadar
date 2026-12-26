@@ -1,6 +1,6 @@
 # Beslutninger
 
-Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. december 2026.
+Går forud for prompten og kravspecifikationen. Status efter fase 4, 26. december 2026.
 
 ## Kontrollerede forudsætninger
 
@@ -64,6 +64,14 @@ Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. decembe
 - **B-38 Automatisk søgning hver dag kl. 6 dansk tid.** Ønsket af brugeren 26. december 2026. Erstatter hvert 15. minut. Under Integrationer kan der skiftes til hver time eller kun **Scan nu**. Valget gælder alle søgeprofiler, så "Hvor tit?" er fjernet fra profilen.
 - **B-39 Søgninger bladrer tilbage.** Ved én daglig søgning kan et ord have flere end 25 nye opslag. Appen henter derfor videre, til hele perioden er dækket, dog højst omkring 500 opslag pr. ord pr. runde. Fulgte profiler hentes med de 20 nyeste opslag uden at bladre.
 - **B-40 Kendte fund opdateres stadig løbende.** Reaktioner og slettede opslag kontrolleres højst én gang i timen pr. fund. Det er opslag på kendte fund og ikke nye søgninger.
+- **B-41 Fase 4 er bygget uden at vente på 14 dages måling.** Ønsket af brugeren 26. december 2026. Målingen ligger nu i appen under Statistik.
+- **B-42 Et forslag kræver samme sted og samme emne** fra mindst 3 uafhængige afsendere inden for 72 timer. Begge grænser kan ændres. Emner er ord fra emneprofiler og signalord. Ord, der også er institutioner, fx "kommune" og "politi", tæller ikke, fordi de går igen i alt lokalstof.
+- **B-43 Uafhængige afsendere tælles forsigtigt.** Samme afsender, samme navn på to platforme, næsten ens tekst og samme link uden egne ord tæller som én. Ukendte afsendere i samme gruppe tæller som én. Reglen kan ikke se, om to personer kender hinanden, og det står i appen.
+- **B-44 Et afvist forslag vender først tilbage,** når der er kommet lige så mange nye uafhængige afsendere til, som grænsen kræver. Nye opslag om en samlet sag giver et forslag om at føje dem til sagen.
+- **B-45 Usædvanlig stigning** er mindst 5 afsendere på et døgn og mindst 3 gange det normale. Døgnet regnes tilbage fra seneste scanning. Vises først efter 14 dage. Emner, der vender tilbage efter mindst 4 uger, vises også.
+- **B-46 Mønstre findes efter scanningen** i et særskilt trin. Databasen finder kandidaterne, og Workeren læser højst 80 opslag.
+- **B-47 Et fund er "brugt",** når det har bogmærke, ligger i en sag eller har en status som Interessant, Til opfølgning, Under research, Artikelidé eller Publiceret. Statistikken går højst 30 dage tilbage, fordi irrelevante fund slettes derefter.
+- **B-48 Slettes en sag, bliver opslagene.** Sagens egne noter og kontakter slettes. Fund i en sag eller med en kontakt ryddes aldrig op automatisk.
 
 ## Konflikter i kravene, og hvordan de er løst
 

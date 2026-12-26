@@ -1,23 +1,24 @@
 import { ARKIVSTATUS, Brugerfejl, HOEJ_RELEVANS, SIDELAENGDE, STATUSSER, VISNINGER } from '../faelles/typer'
-import type { Aendring, Detalje, Foer, Fund, Note, NytFund, Overblik, Profil, Side, Spoergsmaal, Status } from '../faelles/typer'
+import type { Aendring, Detalje, Ejer, Foer, Fund, Kontakt, Note, NytFund, Overblik, Profil, Side, Spoergsmaal, Status } from '../faelles/typer'
 import { laesLink } from '../faelles/link'
 import { normaliser, titel } from '../faelles/tekst'
-import { sletFund, vurderFund } from './scan'
+import { saet, sletFund, vurderFund } from './scan'
 
-const nuIso = () => new Date().toISOString()
+export const nuIso = () => new Date().toISOString()
 const ARKIV = ARKIVSTATUS.map(s => `'${s}'`).join(',')
-const FELTER = `f.*,a.status,a.gemt,a.opfoelgning,
+export const FELTER = `f.*,a.status,a.gemt,a.opfoelgning,
  (SELECT count(*) FROM noter n WHERE n.fund_id=f.id) antal_noter,
  (SELECT json_group_array(t.navn) FROM fund_tags ft JOIN tags t ON t.id=ft.tag_id WHERE ft.fund_id=f.id) tags,
  (SELECT json_group_array(json_object('profil',m.profil_id,'ord',m.ord)) FROM fund_match m WHERE m.fund_id=f.id) traef,
- (SELECT json_group_array(json_object('id',p.id,'navn',p.navn)) FROM fund_person fp JOIN personer p ON p.id=fp.person_id WHERE fp.fund_id=f.id) personer`
+ (SELECT json_group_array(json_object('id',p.id,'navn',p.navn)) FROM fund_person fp JOIN personer p ON p.id=fp.person_id WHERE fp.fund_id=f.id) personer,
+ (SELECT json_group_array(json_object('id',s.id,'titel',s.titel)) FROM sag_fund sf JOIN sager s ON s.id=sf.sag_id WHERE sf.fund_id=f.id) sager`
 
 type Raekke = Record<string, any>
-const tilFund = (r: Raekke): Fund => ({
+export const tilFund = (r: Raekke): Fund => ({
   id: r.id, platform: r.platform_id, url: r.url, traadUrl: r.traad_url, afsenderNavn: r.afsender_navn, afsenderHandle: r.afsender_handle, afsenderUrl: r.afsender_url,
   forum: r.forum, overskrift: r.overskrift, tekst: r.tekst, offentliggjort: r.offentliggjort, registreret: r.registreret, svar: r.svar, reaktioner: r.reaktioner, delinger: r.delinger,
   manuel: !!r.manuel, slettet: r.slettet_hos_kilden, score: r.score, forklaring: r.score_forklaring ? JSON.parse(r.score_forklaring) : null, hoejAktivitet: !!r.hoej_aktivitet,
-  status: r.status, gemt: !!r.gemt, opfoelgning: r.opfoelgning, antalNoter: r.antal_noter, tags: JSON.parse(r.tags), match: JSON.parse(r.traef), personer: JSON.parse(r.personer), billede: r.billede_url, linkTitel: r.link_titel, linkUrl: r.link_url,
+  status: r.status, gemt: !!r.gemt, opfoelgning: r.opfoelgning, antalNoter: r.antal_noter, tags: JSON.parse(r.tags), match: JSON.parse(r.traef), personer: JSON.parse(r.personer), sager: JSON.parse(r.sager), billede: r.billede_url, linkTitel: r.link_titel, linkUrl: r.link_url,
 })
 
 const graense = (db: D1Database) => db.prepare(`SELECT vaerdi FROM indstillinger WHERE noegle='forrige_besoeg'`).first<string>('vaerdi').then(v => v ?? '')
@@ -70,12 +71,13 @@ export async function hentFund(db: D1Database, s: Spoergsmaal): Promise<Side> {
 }
 
 export async function hentEt(db: D1Database, id: number): Promise<Detalje> {
-  const [f, n] = await db.batch<Raekke>([
+  const [f, n, k] = await db.batch<Raekke>([
     db.prepare(`SELECT ${FELTER} FROM fund f JOIN arbejde a ON a.fund_id=f.id WHERE f.id=?`).bind(id),
     db.prepare('SELECT id,tekst,oprettet,aendret FROM noter WHERE fund_id=? ORDER BY id DESC').bind(id),
+    db.prepare('SELECT id,navn,rolle,telefon,mail FROM kontaktpersoner WHERE fund_id=? ORDER BY id').bind(id),
   ])
   if (!f.results[0]) throw new Brugerfejl('Fundet findes ikke længere.', 'findes_ikke', 404)
-  return { fund: tilFund(f.results[0]), noter: n.results as unknown as Note[] }
+  return { fund: tilFund(f.results[0]), noter: n.results as unknown as Note[], kontakter: k.results as unknown as Kontakt[] }
 }
 
 export async function hentOverblik(db: D1Database, satOp = false): Promise<Overblik> {
@@ -89,9 +91,10 @@ export async function hentOverblik(db: D1Database, satOp = false): Promise<Overb
     db.prepare(`SELECT EXISTS(SELECT 1 FROM fund WHERE manuel=1) m,EXISTS(SELECT 1 FROM fund WHERE hoej_aktivitet=1) k,EXISTS(SELECT 1 FROM fund WHERE score>=60) r`),
     db.prepare(`SELECT p.id FROM platforme p WHERE EXISTS(SELECT 1 FROM fund f WHERE f.platform_id=p.id AND f.manuel=0) ORDER BY p.sortering`),
     db.prepare(`SELECT p.id,p.navn,p.farve,(SELECT count(DISTINCT m.fund_id) FROM arbejde a JOIN fund_match m ON m.fund_id=a.fund_id WHERE a.status='ulaest' AND m.profil_id=p.id) ulaeste FROM soegeprofiler p WHERE p.aktiv=1 ORDER BY p.sortering,p.id`),
-    db.prepare(`SELECT f.id,f.overskrift,f.tekst,f.slettet_hos_kilden slettet,a.opfoelgning dato FROM arbejde a JOIN fund f ON f.id=a.fund_id WHERE a.opfoelgning IS NOT NULL AND a.status NOT IN(${ARKIV}) ORDER BY a.opfoelgning LIMIT 5`),
+    db.prepare(`SELECT f.id,f.overskrift,f.tekst,f.slettet_hos_kilden slettet,a.opfoelgning dato,0 sag FROM arbejde a JOIN fund f ON f.id=a.fund_id WHERE a.opfoelgning IS NOT NULL AND a.status NOT IN(${ARKIV}) UNION ALL SELECT id,titel,NULL,NULL,opfoelgning,1 FROM sager WHERE opfoelgning IS NOT NULL AND status NOT IN(${ARKIV}) ORDER BY dato LIMIT 5`),
     db.prepare(`SELECT m.ord,count(DISTINCT m.fund_id) antal FROM fund f JOIN fund_match m ON m.fund_id=f.id WHERE f.registreret>? GROUP BY m.ord ORDER BY antal DESC,m.ord LIMIT 6`).bind(new Date(Date.now() - 864e5).toISOString()),
-    db.prepare(`SELECT noegle,vaerdi FROM indstillinger WHERE noegle IN('seneste_scanning','bluesky_fejl','bluesky_pause')`),
+    db.prepare(`SELECT noegle,vaerdi FROM indstillinger WHERE noegle IN('seneste_scanning','bluesky_fejl','bluesky_pause','maaling_start','stigninger')`),
+    db.prepare(`SELECT (SELECT count(*) FROM sagsforslag WHERE tilstand='ny') f,(SELECT count(*) FROM sager WHERE status NOT IN(${ARKIV})) s`),
   ])
   const valg = Object.fromEntries(r[9].results.map(x => [x.noegle, x.vaerdi]))
   const n = (i: number) => r[i].results[0].n as number, h = r[4].results[0]
@@ -99,13 +102,14 @@ export async function hentOverblik(db: D1Database, satOp = false): Promise<Overb
     nye: n(0), doegn: n(1), gemte: n(2), opfoelgning: n(3), harManuel: !!h.m, harAktivitet: !!h.k, harRelevans: !!h.r,
     platforme: r[5].results.map(x => x.id), profiler: r[6].results as unknown as Profil[],
     emner: r[8].results as any, scan: { satOp, seneste: valg.seneste_scanning ?? null, fejl: valg.bluesky_fejl || null, paaPause: valg.bluesky_pause === '1' },
-    kommende: r[7].results.map(x => ({ id: x.id, titel: titel(x as any), dato: x.dato })),
+    kommende: r[7].results.map(x => ({ id: x.id, titel: titel(x as any), dato: x.dato, ...(x.sag ? { sag: true } : {}) })),
+    forslag: r[10].results[0].f, sager: r[10].results[0].s, maaledage: valg.maaling_start ? Math.floor((Date.now() - Date.parse(valg.maaling_start)) / 864e5) : 0, stigninger: valg.stigninger ? JSON.parse(valg.stigninger) : [],
   }
 }
 
-const erDato = (s: unknown) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(Date.parse(s))
+export const erDato = (s: unknown) => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && !isNaN(Date.parse(s))
 const erStatus = (s: unknown): s is Status => (STATUSSER as readonly unknown[]).includes(s)
-function laesIder(x: unknown): number[] {
+export function laesIder(x: unknown): number[] {
   if (!Array.isArray(x) || !x.length || x.length > 500 || !x.every(i => Number.isSafeInteger(i) && i > 0)) throw new Brugerfejl('Vælg mellem 1 og 500 fund.')
   return x
 }
@@ -136,7 +140,7 @@ export async function alleLaest(db: D1Database, s: Spoergsmaal): Promise<Foer[]>
   return r.results.length ? aendr(db, r.results.map(x => x.id), { status: 'laest' }) : []
 }
 
-const kort = (s: unknown, maks: number) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, maks) : null)
+export const kort = (s: unknown, maks: number) => (typeof s === 'string' && s.trim() ? s.trim().slice(0, maks) : null)
 
 export async function tilfoej(db: D1Database, n: NytFund): Promise<number> {
   const egne = await db.prepare('SELECT id,vaert FROM platforme WHERE egen=1').all<{ id: string; vaert: string | null }>()
@@ -152,6 +156,7 @@ export async function tilfoej(db: D1Database, n: NytFund): Promise<number> {
   ])
   const id = r[0].meta.last_row_id
   await vurderFund(db, id, [o, t].filter(Boolean).join('\n'), tid)
+  await saet(db, 'moenstre_venter', '1').run()
   return id
 }
 /** Sletter for altid. Kan ikke fortrydes, og browseren spørger derfor først */
@@ -162,10 +167,15 @@ function laesNote(t: unknown) {
   if (t.length > 20000) throw new Brugerfejl('Noten er for lang. Der er plads til 20.000 tegn.')
   return t.trim()
 }
-export async function nyNote(db: D1Database, fund: number, tekst: unknown): Promise<Note> {
-  const t = laesNote(tekst), nu = nuIso()
-  const r = await db.prepare('INSERT INTO noter(fund_id,tekst,soegetekst,oprettet,aendret) SELECT id,?2,?3,?4,?4 FROM fund WHERE id=?1 RETURNING id,tekst,oprettet,aendret').bind(fund, t, normaliser(t), nu).first<Note>()
-  if (!r) throw new Brugerfejl('Fundet findes ikke længere.', 'findes_ikke', 404)
+/** Et fund eller en sag. Kolonnenavnet kommer aldrig fra brugeren */
+export function laesEjer(b: any): { tabel: 'fund' | 'sager'; kolonne: 'fund_id' | 'sag_id'; id: number } {
+  const fund = Number(b?.fund) || 0, sag = Number(b?.sag) || 0
+  return sag ? { tabel: 'sager', kolonne: 'sag_id', id: sag } : { tabel: 'fund', kolonne: 'fund_id', id: fund }
+}
+export async function nyNote(db: D1Database, ejer: Ejer, tekst: unknown): Promise<Note> {
+  const t = laesNote(tekst), nu = nuIso(), e = laesEjer(ejer)
+  const r = await db.prepare(`INSERT INTO noter(${e.kolonne},tekst,soegetekst,oprettet,aendret) SELECT id,?2,?3,?4,?4 FROM ${e.tabel} WHERE id=?1 RETURNING id,tekst,oprettet,aendret`).bind(e.id, t, normaliser(t), nu).first<Note>()
+  if (!r) throw new Brugerfejl(e.tabel === 'fund' ? 'Fundet findes ikke længere.' : 'Sagen findes ikke længere.', 'findes_ikke', 404)
   return r
 }
 export async function retNote(db: D1Database, id: number, tekst: unknown): Promise<Note> {

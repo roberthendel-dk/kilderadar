@@ -1,3 +1,5 @@
+import type { Graenser, Stigning } from './moenstre'
+
 export const STATUSSER = ['ulaest', 'laest', 'interessant', 'opfoelgning', 'research', 'artikelide', 'publiceret', 'irrelevant', 'arkiveret'] as const
 export type Status = (typeof STATUSSER)[number]
 export const STATUSNAVN: Record<Status, string> = {
@@ -18,11 +20,24 @@ export interface Fund {
   svar: number | null; reaktioner: number | null; delinger: number | null
   manuel: boolean; slettet: string | null; score: number | null; forklaring: Grund[] | null; hoejAktivitet: boolean
   status: Status; gemt: boolean; opfoelgning: string | null
-  antalNoter: number; tags: string[]; match: { profil: number; ord: string }[]; personer: { id: number; navn: string }[]
+  antalNoter: number; tags: string[]; match: { profil: number; ord: string }[]; personer: { id: number; navn: string }[]; sager: { id: number; titel: string }[]
   billede: string | null; linkTitel: string | null; linkUrl: string | null
 }
 export interface Note { id: number; tekst: string; oprettet: string; aendret: string }
-export interface Detalje { fund: Fund; noter: Note[] }
+export interface KontaktInd { navn: string; rolle?: string | null; telefon?: string | null; mail?: string | null }
+export interface Kontakt { id: number; navn: string; rolle: string | null; telefon: string | null; mail: string | null }
+/** Noter og kontakter hører til enten et fund eller en sag */
+export type Ejer = { fund: number } | { sag: number }
+export interface Detalje { fund: Fund; noter: Note[]; kontakter: Kontakt[] }
+
+export const SAGSSTATUSSER = ['artikelide', 'research', 'opfoelgning', 'publiceret', 'arkiveret'] as const satisfies readonly Status[]
+export type Sagsstatus = (typeof SAGSSTATUSSER)[number]
+export interface Sag { id: number; titel: string; status: Sagsstatus; opfoelgning: string | null; oprettet: string; aendret: string; antalFund: number; antalNoter: number; platforme: string[] }
+export interface Sagsdetalje { sag: Sag; fund: Fund[]; noter: Note[]; kontakter: Kontakt[] }
+export interface Forslag { id: number; steder: string[]; emner: string[]; fund: Fund[]; uafhaengige: number; /** Ligner et tidligere opslag og tæller ikke som en ny kilde */ kopier: number[]; /** Sag, som nogle af opslagene allerede ligger i */ sag: { id: number; titel: string } | null }
+export interface Sagsside { sager: Sag[]; forslag: Forslag[]; graenser: Graenser }
+export interface Statistikrad { navn: string; fund: number; brugt: number; irrelevant: number }
+export interface Statistik { dage: number; ialt: number; brugt: number; irrelevant: number; ulaest: number; egne: number; historier: number; pr: { dag: string; fund: number; brugt: number }[]; profiler: Statistikrad[]; ord: Statistikrad[] }
 export interface Profil { id: number; navn: string; farve: string; ulaeste: number }
 
 /** Platform-id, eller et af de faste filtre */
@@ -32,7 +47,8 @@ export interface Side { fund: Fund[]; naeste: string | null }
 export interface Overblik {
   nye: number; doegn: number; gemte: number; opfoelgning: number
   platforme: string[]; harManuel: boolean; harAktivitet: boolean; harRelevans: boolean
-  profiler: Profil[]; emner: { ord: string; antal: number }[]; scan: { satOp: boolean; seneste: string | null; fejl: string | null; paaPause: boolean }; kommende: { id: number; titel: string; dato: string }[]
+  profiler: Profil[]; emner: { ord: string; antal: number }[]; scan: { satOp: boolean; seneste: string | null; fejl: string | null; paaPause: boolean }; kommende: { id: number; titel: string; dato: string; sag?: boolean }[]
+  forslag: number; sager: number; /** Hele dage med målinger. Under 14 er det for tidligt at tale om en stigning */ maaledage: number; stigninger: Stigning[]
 }
 export interface Aendring { status?: Status; gemt?: boolean; opfoelgning?: string | null }
 export interface Foer { id: number; status: Status; gemt: boolean; opfoelgning: string | null }

@@ -27,6 +27,8 @@ Fase 3 (migrering 3) tilføjer:
 - `fund_person`: hvilke personer et fund nævner
 - seks søgeprofiler, signalord, institutioner og vægte som udgangspunkt
 
+Fase 4 (migrering 6) tilføjer `sager.opfoelgning`, `sagsforslag.aendret` og indekser. `sagsforslag` har tilstandene `ny`, `afvist` og `samlet`. Indstillingerne `graenser`, `maaling_start`, `stigninger` og `moenstre_venter` hører til mønstrene. Noter og kontakter hører til enten et fund eller en sag.
+
 Køen `scanningskoe` har fire slags opgaver: `ord` (søgning), `konto` (fulgt profil), `omregn` (ny vurdering efter ændrede regler) og `ryd` (oprydning én gang i timen).
 
 ## Backup

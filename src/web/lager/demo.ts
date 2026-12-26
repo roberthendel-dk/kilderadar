@@ -1,19 +1,22 @@
-import { type Scanplan, ARKIVSTATUS, Brugerfejl, SIDELAENGDE, type Foer, type Fund, type Kilde, type KildeInd, type Note, type Logpost, type Ord, type Person, type PersonInd, type Platform, type ProfilFuld, type Regelsaet, type Relevans } from '../../faelles/typer'
+import { type Ejer, type Kontakt, type Sag, type Scanplan, ARKIVSTATUS, Brugerfejl, SIDELAENGDE, type Foer, type Fund, type Kilde, type KildeInd, type Note, type Logpost, type Ord, type Person, type PersonInd, type Platform, type ProfilFuld, type Regelsaet, type Relevans } from '../../faelles/typer'
+import { afstem, erBredt, findMoenstre, lavGrupper, samledeISag, STANDARDGRAENSER, tilMFund, type Graenser, type Tilstand } from '../../faelles/moenstre'
+import { lavForslag, optaelStatistik } from '../../faelles/sager'
 import { passer, sorter } from '../../faelles/filter'
 import { laesLink } from '../../faelles/link'
 import { laesPlatform } from '../../faelles/platforme'
-import { laesOrd, rundetid, soegeplan } from '../../faelles/regler'
+import { laesOrd, rundetid, soegeplan, visOrd } from '../../faelles/regler'
 import { STANDARDINSTITUTION, STANDARDPROFILER, STANDARDSIGNAL, STANDARDVAEGTE } from '../../faelles/standard'
 import { naesteDag } from '../../faelles/runde'
 import { titel } from '../../faelles/tekst'
 import { dag } from '../../faelles/tid'
 import type { Lager } from './lager'
-import { DEMOPERSONER, DEMOPLATFORME, demoReserve, lavDemo, lavDemokilder, vurderDemo } from './demodata'
+import { DEMOPERSONER, DEMOPLATFORME, demoReserve, lavDemo, lavDemokilder, lavDemosager, vurderDemo, type Demosag } from './demodata'
 
 /** Demoen bor i sin egen IndexedDB og kender ikke til serveren. */
 const NAVN = 'kilderadar-demo'
 interface Data { fund: Fund[]; noter: (Note & { fund: number })[]; siden: string; navn: string; kilder: Kilde[]; personer: Person[]; platforme: Platform[]; gennemgange: { id: number; kilde: number; tid: string; resultat: 'gennemgaaet' | 'sprunget_over' }[]
-  profiler: ProfilFuld[]; relevans: Relevans; log: Logpost[]; scan: { seneste: string; pause: boolean; plan?: Scanplan; reserve: number; tilbage: number; start: number }; ignorerede: { id: number; navn: string }[]; oprydning: { irrelevant: number; laest: number } }
+  profiler: ProfilFuld[]; relevans: Relevans; log: Logpost[]; scan: { seneste: string; pause: boolean; plan?: Scanplan; reserve: number; tilbage: number; start: number }; ignorerede: { id: number; navn: string }[]; oprydning: { irrelevant: number; laest: number }
+  sager: Demosag[]; sagsnoter: (Note & { sag: number })[]; kontakter: (Kontakt & { fund?: number; sag?: number })[]; forslag: { id: number; steder: string[]; emner: string[]; ider: number[]; uafhaengige: number; tilstand: Tilstand }[]; graenser: Graenser }
 
 const loefte = <T>(r: IDBRequest<T>) => new Promise<T>((ok, nej) => { r.onsuccess = () => ok(r.result); r.onerror = () => nej(r.error) })
 async function aabn(): Promise<IDBDatabase> {
@@ -29,9 +32,11 @@ export async function startDemo(): Promise<Lager> {
   const data: Data = d ?? { ...lavDemo(), navn: 'Robert' } as Data
   // En demo fra en tidligere udgave får det nye med
   data.kilder ??= lavDemokilder(); data.personer ??= structuredClone(DEMOPERSONER); data.platforme ??= structuredClone(DEMOPLATFORME)
-  if (!data.profiler) {
+  const frisk = !data.sager
+  if (frisk) {
     // Fund fra en ældre demo mangler de nye felter. Begynd forfra med dem, men behold resten
     Object.assign(data, lavDemo(), { personer: structuredClone(DEMOPERSONER), profiler: structuredClone(STANDARDPROFILER), relevans: { vaegte: STANDARDVAEGTE, signal: STANDARDSIGNAL, institution: STANDARDINSTITUTION }, ignorerede: [], oprydning: { irrelevant: 30, laest: 90 }, log: [{ id: 1, tid: new Date(Date.now() - 9e5).toISOString(), resultat: 'ok', soegninger: 24, nye: 1, fejl: null }], scan: { seneste: new Date(Date.now() - 9e5).toISOString(), pause: false, reserve: 0, tilbage: 0, start: 0 } })
+    Object.assign(data, lavDemosager(data.fund), { forslag: [], graenser: STANDARDGRAENSER })
   }
   data.gennemgange ??= data.kilder.filter(k => k.sidst).map((k, i) => ({ id: i + 1, kilde: k.id, tid: k.sidst!, resultat: 'gennemgaaet' }))
   const gem = async () => { if (db) await loefte(db.transaction('d', 'readwrite').objectStore('d').put(data, 'data')) }
@@ -39,7 +44,7 @@ export async function startDemo(): Promise<Lager> {
   if (db) db.onversionchange = () => db!.close()
 
   const noter = (id: number) => data.noter.filter(n => n.fund === id)
-  const ud = (f: Fund): Fund => structuredClone({ ...f, antalNoter: noter(f.id).length })
+  const ud = (f: Fund): Fund => structuredClone({ ...f, antalNoter: noter(f.id).length, sager: data.sager.filter(s => s.fund.includes(f.id)).map(s => ({ id: s.id, titel: s.titel })) })
   const et = (id: number) => { const f = data.fund.find(f => f.id === id); if (!f) throw new Brugerfejl('Fundet findes ikke længere.', 'findes_ikke', 404); return f }
   const foer = (f: Fund): Foer => ({ id: f.id, status: f.status, gemt: f.gemt, opfoelgning: f.opfoelgning })
   const tekst = (t: string) => { if (!t.trim()) throw new Brugerfejl('Noten er tom.'); return t.trim() }
@@ -61,6 +66,24 @@ export async function startDemo(): Promise<Lager> {
   const nummer = () => { let n = Math.max(0, ...data.personer.flatMap(p => p.profiler.map(x => x.id))); for (const p of data.personer) for (const x of p.profiler) if (!x.id) x.id = ++n }
   const aktive = () => data.fund.filter(f => !ARKIVSTATUS.includes(f.status))
 
+  function moenstre() {
+    const alle = data.fund.map(ud), g = data.graenser, inst = data.relevans.institution.map(visOrd)
+    const gr = lavGrupper(alle, new Set(data.profiler.filter(p => p.erSted).map(p => p.id)), g, Date.now()).filter(x => !erBredt(x.emne, inst)), mf = alle.map(tilMFund), m = new Map(mf.map(f => [f.id, f]))
+    const l = findMoenstre(gr, mf, g.afsendere).filter(x => !samledeISag(x.fund.map(id => m.get(id)!)))
+    for (const { id, m: x } of afstem(l, data.forslag.map(f => ({ ...f, fund: f.ider })), g.afsendere)) {
+      const n = { id: id ?? nyId(data.forslag), steder: x.steder, emner: x.emner, ider: x.fund, uafhaengige: x.uafhaengige, tilstand: 'ny' as const }
+      data.forslag = [...data.forslag.filter(f => f.id !== n.id), n]
+    }
+  }
+  const visForslag = () => lavForslag(data.forslag.filter(f => f.tilstand === 'ny'), data.fund.map(ud), data.graenser.afsendere).forslag
+  const sag = (id: number) => { const s = data.sager.find(s => s.id === id); if (!s) throw new Brugerfejl('Sagen findes ikke længere.', 'findes_ikke', 404); return s }
+  const tilSag = ({ fund, ...s }: Demosag): Sag => ({ ...s, antalFund: fund.length, antalNoter: data.sagsnoter.filter(n => n.sag === s.id).length, platforme: [...new Set(data.fund.filter(f => fund.includes(f.id)).map(f => f.platform))] })
+  const ejer = (e: Ejer) => ('sag' in e ? sag(e.sag) : et(e.fund))
+  const kontakt = (k: { navn: string; rolle?: string | null; telefon?: string | null; mail?: string | null }) => { if (!k.navn?.trim()) throw new Brugerfejl('Kontakten mangler et navn.'); return { navn: k.navn.trim(), rolle: k.rolle?.trim() || null, telefon: k.telefon?.trim() || null, mail: k.mail?.trim() || null } }
+  const kontakter = (e: { fund?: number; sag?: number }) => data.kontakter.filter(k => (e.sag ? k.sag === e.sag : k.fund === e.fund)).map(({ id, navn, rolle, telefon, mail }) => ({ id, navn, rolle, telefon, mail }))
+
+  if (frisk) { moenstre(); await gem() }
+
   const lager: Lager = {
     demo: true,
     async besoeg() {},
@@ -74,7 +97,8 @@ export async function startDemo(): Promise<Lager> {
         profiler: data.profiler.filter(p => p.aktiv).map(p => ({ id: p.id, navn: p.navn, farve: p.farve, ulaeste: data.fund.filter(f => f.status === 'ulaest' && f.match.some(m => m.profil === p.id)).length })),
         emner: [...data.fund.filter(f => f.registreret > doegn).flatMap(f => [...new Set(f.match.map(m => m.ord))]).reduce((m, o) => m.set(o, (m.get(o) ?? 0) + 1), new Map<string, number>())].map(([ord, antal]) => ({ ord, antal })).sort((x, y) => y.antal - x.antal || x.ord.localeCompare(y.ord, 'da')).slice(0, 6),
         scan: { satOp: true, seneste: data.scan.seneste, fejl: null, paaPause: data.scan.pause },
-        kommende: a.filter(f => f.opfoelgning).sort((x, y) => (x.opfoelgning! < y.opfoelgning! ? -1 : 1)).slice(0, 5).map(f => ({ id: f.id, titel: titel(f), dato: f.opfoelgning! })),
+        kommende: [...a.filter(f => f.opfoelgning).map(f => ({ id: f.id, titel: titel(f), dato: f.opfoelgning! })), ...data.sager.filter(s => s.opfoelgning && !ARKIVSTATUS.includes(s.status)).map(s => ({ id: s.id, titel: s.titel, dato: s.opfoelgning!, sag: true }))].sort((x, y) => (x.dato < y.dato ? -1 : 1)).slice(0, 5),
+        forslag: visForslag().length, sager: data.sager.filter(s => !ARKIVSTATUS.includes(s.status)).length, maaledage: 21, stigninger: [{ ord: 'børnehus*', nu: 5, normalt: .4, slags: 'stigning' as const }],
       }
     },
     async fund(s) {
@@ -84,7 +108,7 @@ export async function startDemo(): Promise<Lager> {
       const fund = alle.slice(start, start + SIDELAENGDE).map(ud), sidst = fund.at(-1)
       return { fund, naeste: alle.length > start + SIDELAENGDE && sidst ? `${sidst.registreret}|${sidst.id}` : null }
     },
-    async et(id) { return { fund: ud(et(id)), noter: structuredClone(noter(id)).reverse() } },
+    async et(id) { return { fund: ud(et(id)), noter: structuredClone(noter(id)).reverse(), kontakter: kontakter({ fund: id }) } },
     async aendr(ider, a) {
       const r = ider.map(et).map(f => { const v = foer(f); Object.assign(f, a); return v })
       await gem(); return r
@@ -99,19 +123,20 @@ export async function startDemo(): Promise<Lager> {
       if (dub) throw new Brugerfejl('Du har allerede gemt det opslag.', 'findes', 409, { id: dub.id })
       const id = Math.max(0, ...data.fund.map(f => f.id)) + 1, nul = { traadUrl: null, afsenderHandle: null, afsenderUrl: null, svar: null, reaktioner: null, delinger: null, slettet: null, score: null, forklaring: null, opfoelgning: null }
       data.fund.push({ ...nul, id, platform, url, afsenderNavn: n.afsender?.trim() || null, forum: n.forum?.trim() || null, overskrift: n.overskrift?.trim() || null, tekst: n.tekst?.trim() || null,
-        offentliggjort: n.offentliggjort ? new Date(n.offentliggjort).toISOString() : null, registreret: new Date().toISOString(), manuel: true, hoejAktivitet: false, status: 'laest', gemt: false, antalNoter: 0, tags: [], match: [], personer: [], billede: null, linkTitel: null, linkUrl: null })
+        offentliggjort: n.offentliggjort ? new Date(n.offentliggjort).toISOString() : null, registreret: new Date().toISOString(), manuel: true, hoejAktivitet: false, status: 'laest', gemt: false, antalNoter: 0, tags: [], match: [], personer: [], sager: [], billede: null, linkTitel: null, linkUrl: null })
       data.fund.push(vurderDemo(data.fund.pop()!, regler()))
       await gem(); return id
     },
-    async nyNote(fund, t) {
-      et(fund); const nu = new Date().toISOString(), n = { id: Math.max(0, ...data.noter.map(n => n.id)) + 1, fund, tekst: tekst(t), oprettet: nu, aendret: nu }
-      data.noter.push(n); await gem(); return { ...n }
+    async nyNote(e, t) {
+      ejer(e); const nu = new Date().toISOString(), n = { id: Math.max(0, ...data.noter.map(n => n.id), ...data.sagsnoter.map(n => n.id)) + 1, tekst: tekst(t), oprettet: nu, aendret: nu }
+      if ('sag' in e) data.sagsnoter.push({ ...n, sag: e.sag }); else data.noter.push({ ...n, fund: e.fund })
+      await gem(); return n
     },
     async retNote(id, t) {
-      const n = data.noter.find(n => n.id === id); if (!n) throw new Brugerfejl('Noten findes ikke længere.', 'findes_ikke', 404)
+      const n = [...data.noter, ...data.sagsnoter].find(n => n.id === id); if (!n) throw new Brugerfejl('Noten findes ikke længere.', 'findes_ikke', 404)
       n.tekst = tekst(t); n.aendret = new Date().toISOString(); await gem(); return { ...n }
     },
-    async sletNote(id) { data.noter = data.noter.filter(n => n.id !== id); await gem() },
+    async sletNote(id) { data.noter = data.noter.filter(n => n.id !== id); data.sagsnoter = data.sagsnoter.filter(n => n.id !== id); await gem() },
     async tags(id, t) { const f = et(id); f.tags = [...new Set(t.map(x => x.trim()).filter(Boolean))]; await gem(); return [...f.tags] },
     async kilder() {
       const i = dag(new Date())
@@ -154,7 +179,7 @@ export async function startDemo(): Promise<Lager> {
     },
     async retPerson(id, p) { const x = data.personer.find(x => x.id === id); if (!x) throw new Brugerfejl('Personen findes ikke længere.', 'findes_ikke', 404); Object.assign(x, personFelter(p), { profiler: profiler(p.profiler, x.profiler, p.foelg) }); nummer(); omregnAlle(); await gem() },
     async sletPerson(id) { data.personer = data.personer.filter(p => p.id !== id); omregnAlle(); await gem() },
-    async slet(ider) { data.fund = data.fund.filter(f => !ider.includes(f.id)); data.noter = data.noter.filter(n => !ider.includes(n.fund)); await gem() },
+    async slet(ider) { data.fund = data.fund.filter(f => !ider.includes(f.id)); data.noter = data.noter.filter(n => !ider.includes(n.fund)); data.kontakter = data.kontakter.filter(k => !ider.includes(k.fund ?? 0)); for (const s of data.sager) s.fund = s.fund.filter(i => !ider.includes(i)); await gem() },
     async profiler() { return structuredClone(data.profiler) },
     async gemProfil(id, p) {
       if (!p.navn.trim()) throw new Brugerfejl('Profilen mangler et navn.')
@@ -191,6 +216,26 @@ export async function startDemo(): Promise<Lager> {
     },
     async ignorer(id) { const f = et(id); data.ignorerede.push({ id: nyId(data.ignorerede), navn: `${f.afsenderNavn} (${f.afsenderHandle})` }); await gem() },
     async fjernIgnorer(id) { data.ignorerede = data.ignorerede.filter(x => x.id !== id); await gem() },
+    async sager() { return structuredClone({ sager: [...data.sager].sort((a, b) => +ARKIVSTATUS.includes(a.status) - +ARKIVSTATUS.includes(b.status) || (a.aendret < b.aendret ? 1 : -1)).map(tilSag), forslag: visForslag().sort((a, b) => b.uafhaengige - a.uafhaengige), graenser: data.graenser }) },
+    async sag(id) { const s = sag(id); return structuredClone({ sag: tilSag(s), fund: data.fund.filter(f => s.fund.includes(f.id)).map(ud).sort((a, b) => ((a.offentliggjort ?? a.registreret) < (b.offentliggjort ?? b.registreret) ? 1 : -1)), noter: data.sagsnoter.filter(n => n.sag === id).reverse(), kontakter: kontakter({ sag: id }) }) },
+    async nySag({ titel: t, ider, forslag }) {
+      if (!t.trim()) throw new Brugerfejl('Giv sagen en titel.')
+      const id = nyId(data.sager), nu = new Date().toISOString(); data.sager.push({ id, titel: t.trim(), status: 'research', opfoelgning: null, oprettet: nu, aendret: nu, fund: [] })
+      if (ider?.length) await lager.laegISag(id, ider, forslag); else await gem(); return id
+    },
+    async retSag(id, b) { const s = sag(id); if (b.titel !== undefined && !b.titel.trim()) throw new Brugerfejl('Giv sagen en titel.'); Object.assign(s, b, { aendret: new Date().toISOString() }); await gem() },
+    async sletSag(id) { data.sager = data.sager.filter(s => s.id !== id); data.sagsnoter = data.sagsnoter.filter(n => n.sag !== id); data.kontakter = data.kontakter.filter(k => k.sag !== id); await gem() },
+    async laegISag(id, ider, forslag) { const s = sag(id); s.fund = [...new Set([...s.fund, ...ider])]; s.aendret = new Date().toISOString(); const f = data.forslag.find(f => f.id === forslag); if (f) f.tilstand = 'samlet'; await gem() },
+    async tagUdAfSag(id, ider) { const s = sag(id); s.fund = s.fund.filter(x => !ider.includes(x)); await gem() },
+    async saetForslag(id, tilstand) { const f = data.forslag.find(f => f.id === id); if (f) f.tilstand = tilstand; await gem() },
+    async gemGraenser(g) { data.graenser = { ...g }; moenstre(); await gem() },
+    async moenstre() { moenstre(); await gem() },
+    async nyKontakt(e, k) { ejer(e); const n = { id: nyId(data.kontakter), ...kontakt(k) }; data.kontakter.push({ ...n, ...e }); await gem(); return n },
+    async retKontakt(id, k) { const x = data.kontakter.find(x => x.id === id); if (!x) throw new Brugerfejl('Kontakten findes ikke længere.', 'findes_ikke', 404); Object.assign(x, kontakt(k)); await gem(); return { id, ...kontakt(k) } },
+    async sletKontakt(id) { data.kontakter = data.kontakter.filter(k => k.id !== id); await gem() },
+    async statistik(dage) {
+      return optaelStatistik(dage, data.fund.map(f => ({ id: f.id, tid: f.registreret, manuel: f.manuel, status: f.status, gemt: f.gemt, sag: data.sager.some(s => s.fund.includes(f.id)) })), data.profiler, data.fund.flatMap(f => f.match.map(m => ({ fund: f.id, ...m }))), data.sager.map(s => s.oprettet), new Date())
+    },
     async indstillinger() { return { navn: data.navn } },
     async gemIndstillinger(i) { if (!i.navn.trim()) throw new Brugerfejl('Skriv et navn.'); data.navn = i.navn.trim(); await gem(); return { navn: data.navn } },
   }

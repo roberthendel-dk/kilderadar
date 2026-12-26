@@ -1,31 +1,26 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Dialog } from 'radix-ui'
-import { ExternalLink, Link, MessagesSquare, Pencil, Trash2, X } from 'lucide-react'
-import { STATUSNAVN, STATUSSER, type Aendring, type Detalje, type Note, type Profil, type Status } from '../../faelles/typer'
+import { ExternalLink, Folder, FolderPlus, Link, MessagesSquare, X } from 'lucide-react'
+import { STATUSNAVN, STATUSSER, type Aendring, type Detalje, type Profil, type Status } from '../../faelles/typer'
 import { titel } from '../../faelles/tekst'
 import { visTid } from '../../faelles/tid'
 import type { Lager } from '../lager/lager'
+import { Kontakter, Noter } from './Arbejde'
+import { SagValg } from './Sager'
 import { Ikon, Maerke, Radar } from './basis'
 import { fokusVindue } from './dialoger'
 import { Afsender, Etiketter, Fremhaevet, SCOREHJAELP, Ud } from './Kort'
 
 interface Props {
   id: number; startNote: boolean; lager: Lager; profiler: Profil[]
-  luk(): void; aendret(): void; fejl(e: unknown): void; kopier(url: string): void; demolink: (() => void) | null
+  luk(): void; aendret(): void; fejl(e: unknown): void; kopier(url: string): void; demolink: (() => void) | null; aabnSag(id: number): void
 }
-const kladdeNoegle = (l: Lager, id: number) => `kr-kladde-${l.demo ? 'd' : 's'}-${id}`
 
-export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopier, demolink }: Props) {
+export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopier, demolink, aabnSag }: Props) {
   const [d, setD] = useState<Detalje | null>(null)
-  const [note, setNote] = useState(() => { try { return sessionStorage.getItem(kladdeNoegle(lager, id)) ?? '' } catch { return '' } })
-  const [ret, setRet] = useState<{ id: number; t: string } | null>(null), [slet, setSlet] = useState<number | null>(null)
-  const [tag, setTag] = useState(''), [i, setI] = useState(false)
-  const felt = useRef<HTMLTextAreaElement>(null)
+  const [tag, setTag] = useState(''), [i, setI] = useState(false), [sagvalg, setSagvalg] = useState(false)
 
   useEffect(() => { lager.et(id).then(setD, e => { fejl(e); luk() }) }, [id])
-  useEffect(() => { if (d && startNote) felt.current?.focus() }, [!d])
-  // Kladden overlever, hvis panelet eller fanen lukkes ved et uheld
-  useEffect(() => { try { note ? sessionStorage.setItem(kladdeNoegle(lager, id), note) : sessionStorage.removeItem(kladdeNoegle(lager, id)) } catch {} }, [note])
 
   const f = d?.fund
   const aendr = async (a: Aendring) => {
@@ -33,11 +28,8 @@ export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopi
     setD({ ...foer, fund: { ...foer.fund, ...a } })
     try { await lager.aendr([id], a); aendret() } catch (e) { setD(foer); fejl(e) }
   }
-  const noter = (fn: (n: Note[]) => Note[]) => setD(x => x && { ...x, noter: fn(x.noter) })
   const gem = async (fn: () => Promise<void>) => { if (i) return; setI(true); try { await fn(); aendret() } catch (e) { fejl(e) } finally { setI(false) } }
   const tags = (t: string[]) => gem(async () => { const n = await lager.tags(id, t); setD(x => x && { ...x, fund: { ...x.fund, tags: n } }); setTag('') })
-  const gemNote = () => note.trim() && gem(async () => { const n = await lager.nyNote(id, note); noter(l => [n, ...l]); setNote('') })
-  const cmd = (fn: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); fn() } }
 
   return (
     <Dialog.Root open onOpenChange={o => !o && luk()}>
@@ -80,22 +72,10 @@ export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopi
                 </div>
               </section>
 
-              <section className="mt-7"><h2 className="mb-3">Noter</h2>
-                <textarea ref={felt} className="ind" value={note} onChange={e => setNote(e.target.value)} onKeyDown={cmd(gemNote)} placeholder="Hvem skal du ringe til? Hvad mangler du at få bekræftet?" aria-label="Ny note" />
-                {note.trim() && <button className="kn kn-p mt-2" disabled={i} onClick={gemNote}>Gem note</button>}
-                <ul className="mt-2">{d.noter.map(n => (
-                  <li key={n.id} className="border-t border-kant py-3 first:border-0">
-                    {ret?.id === n.id ? <>
-                      <textarea autoFocus className="ind" value={ret.t} aria-label="Ret note" onChange={e => setRet({ id: n.id, t: e.target.value })} />
-                      <div className="mt-2 flex gap-2"><button className="kn kn-p" disabled={i || !ret.t.trim()} onClick={() => gem(async () => { const r = await lager.retNote(n.id, ret.t); noter(l => l.map(x => (x.id === n.id ? r : x))); setRet(null) })}>Gem note</button><button className="kn" onClick={() => setRet(null)}>Fortryd</button></div>
-                    </> : <>
-                      <p className="whitespace-pre-line break-words">{n.tekst}</p>
-                      <div className="flex items-center text-[13px] text-dim"><span className="flex-1">{visTid(n.oprettet)}{n.aendret !== n.oprettet && ', rettet'}</span>
-                        {slet === n.id ? <><button className="kn !min-h-10 !bg-fejl !text-white" onClick={() => gem(async () => { await lager.sletNote(n.id); noter(l => l.filter(x => x.id !== n.id)); setSlet(null) })}>Slet noten</button><button className="kn ml-2 !min-h-10" onClick={() => setSlet(null)}>Behold</button></>
-                          : <><Ikon t="Ret note" onClick={() => setRet({ id: n.id, t: n.tekst })}><Pencil size={16} /></Ikon><Ikon t="Slet note" onClick={() => setSlet(n.id)}><Trash2 size={16} /></Ikon></>}
-                      </div></>}
-                  </li>))}</ul>
-              </section>
+              <section className="mt-7"><div className="mb-1 flex items-center justify-between"><h2>Sager</h2><button className="kn !min-h-10" onClick={() => setSagvalg(true)}><FolderPlus size={16} />Læg i en sag</button></div>
+                <ul>{f.sager.map(s => <li key={s.id} className="border-t border-kant first:border-0"><button className="flex min-h-11 w-full items-center gap-2.5 font-medium underline-offset-[3px] hover:underline" onClick={() => aabnSag(s.id)}><Folder size={17} aria-hidden />{s.titel}</button></li>)}</ul></section>
+              <div className="mt-7"><Noter ejer={{ fund: id }} start={startNote} lager={lager} aendret={aendret} fejl={fejl} noter={d.noter} saet={fn => setD(x => x && { ...x, noter: fn(x.noter) })} /></div>
+              <div className="mt-5"><Kontakter ejer={{ fund: id }} lager={lager} aendret={aendret} fejl={fejl} kontakter={d.kontakter} saet={fn => setD(x => x && { ...x, kontakter: fn(x.kontakter) })} /></div>
 
               <section className="mt-5"><h2 className="mb-3">Emneord</h2>
                 <form className="flex flex-wrap items-center gap-1.5" onSubmit={e => { e.preventDefault(); if (tag.trim()) tags([...f.tags, tag]) }}>
@@ -103,9 +83,10 @@ export function Panel({ id, startNote, lager, profiler, luk, aendret, fejl, kopi
                   <input className="ind !w-auto min-w-[180px] flex-1" value={tag} maxLength={40} enterKeyHint="done" onChange={e => setTag(e.target.value)} placeholder="Skriv et emneord, tryk Enter" aria-label="Nyt emneord" />
                 </form>
               </section>
-              {(f.match.length > 0 || f.personer.length > 0) && <section className="mt-7"><h2 className="mb-3">Hvorfor det blev fundet</h2><div className="flex flex-wrap gap-1.5"><Etiketter f={{ ...f, tags: [] }} profiler={profiler} /></div></section>}
+              {(f.match.length > 0 || f.personer.length > 0) && <section className="mt-7"><h2 className="mb-3">Hvorfor det blev fundet</h2><div className="flex flex-wrap gap-1.5"><Etiketter f={{ ...f, tags: [], sager: [] }} profiler={profiler} /></div></section>}
             </div>
           )}
+          {sagvalg && <SagValg ider={[id]} lager={lager} fejl={fejl} luk={() => setSagvalg(false)} gemt={(s, titel) => { setSagvalg(false); setD(x => x && { ...x, fund: { ...x.fund, sager: [...x.fund.sager.filter(y => y.id !== s), { id: s, titel }] } }); aendret() }} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

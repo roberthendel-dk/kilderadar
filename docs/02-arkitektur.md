@@ -35,6 +35,10 @@ tests/  docs/  mockups/
 
 **Scan nu** gør alle søgninger forfaldne med det samme og kan bruges hvert 5. minut. Browseren viser fremdriften.
 
+## Mulige historier
+
+`src/faelles/moenstre.ts` indeholder reglerne og bruges af både Worker og demo. Når scanningen er færdig, sættes `moenstre_venter`, og næste ledige Cron-trin finder grupper af sted og emne med SQL, frasorterer kopier og gemmer forslag. Efter **Scan nu** og **Gem et opslag** beder browseren om det med det samme.
+
 ## Kvotebudget pr. døgn
 
 Skøn fra fase 0. Appen viser dagens faktiske forbrug under Integrationer.

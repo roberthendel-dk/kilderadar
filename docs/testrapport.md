@@ -1,5 +1,25 @@
 # Testrapport
 
+## Fase 4, 26. december 2026
+
+| Nr. | Test | Resultat |
+|---|---|---|
+| 21 | Tre afsendere giver et forslag. Tre genopslag af samme tekst gør ikke | Bestået |
+| 22 | "Usædvanlig stigning" er skjult de første 14 dage | Bestået |
+| – | Én ivrig afsender, gamle og irrelevante opslag giver ikke forslag | Bestået |
+| – | Forslag på tværs af Bluesky og egne opslag | Bestået |
+| – | Afvis, fortryd, samling i sag og nye opslag om en samlet sag | Bestået |
+| – | Sager med noter, kontakter, dato og links. Sletning af en sag bevarer opslagene | Bestået |
+| – | Statistik efter dansk dag | Bestået |
+| – | Server og demo finder de samme steder | Bestået |
+| – | Opgradering med bevarede data | Bestået i Cloudflares lokale miljø |
+| 28 | 1440, 1024 og 390 px, lys og mørk | Bestået i Chromium |
+| – | Forslag på rigtige opslag. Om grænserne passer til virkeligheden | **Ikke gennemført.** Kræver flere fund |
+| 19 | CPU-tid på Cloudflare | **Ikke gennemført** |
+| – | Safari, iPhone, Firefox og skærmlæser | **Ikke gennemført** |
+
+170 automatiske tests. Browsertest for fase 1 til 4 er kørt uden fejl.
+
 ## Version 0.3.2, 26. december 2026
 
 Automatisk søgning hver dag kl. 6, valg af tidspunkt og bladring tilbage ved mange opslag (B-38 og B-39). 138 automatiske tests er bestået, herunder skift til sommer- og vintertid og 140 opslag på ét ord. Bladringen er kun prøvet mod en efterligning af Bluesky.

@@ -1,6 +1,6 @@
 # Kilderadar
 
-Personligt researchværktøj til lokaljournalistik. **Version 0.3: fase 3 af 6.**
+Personligt researchværktøj til lokaljournalistik. **Version 0.4: fase 4 af 6.**
 
 Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Appen søger selv på Bluesky hver morgen, også når computeren er slukket.
 
@@ -32,6 +32,12 @@ Skriv aldrig koden i en chat, en mail eller her på GitHub. Brug ikke din almind
 **Ret, hvad der bliver fundet:** Klik på en søgeprofil i menuen, og vælg **Ret profil**. **Prøv profilen** viser, hvad ændringen gør ved de fund, du allerede har. Under et fund kan du vælge **Vis færre af den slags**. Under **Relevans** bestemmer du, hvad der trækker et fund op.
 
 **Relevansscoren** viser, hvor godt et fund passer til dine søgeord. Den siger intet om, hvorvidt oplysningerne er rigtige.
+
+## Sager og mulige historier
+
+- **Sager** samler opslag, noter, kontakter og en opfølgningsdato om den samme historie. Vælg **Læg i en sag** under de tre prikker på et fund, eller markér flere fund og vælg **Saml i sag**.
+- **Mulige historier** ligger øverst under **Sager**. Appen foreslår en historie, når mindst tre uafhængige afsendere nævner samme sted og emne inden for tre døgn. Grænserne kan ændres samme sted. Appen ved ikke, om oplysningerne er rigtige.
+- **Statistik** viser, hvor mange af de automatiske fund du har brugt, og hvilke søgeord der giver noget.
 
 ## Slet et fund
 

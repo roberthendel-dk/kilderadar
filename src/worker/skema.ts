@@ -93,6 +93,16 @@ export const MIGRERINGER: string[][] = [[
   `ALTER TABLE scanningskoe ADD COLUMN til TEXT`,
   `ALTER TABLE scanningskoe ADD COLUMN top TEXT`,
   `ALTER TABLE scanningskoe ADD COLUMN sider INTEGER NOT NULL DEFAULT 0`,
+], [
+  // Fase 4: sager og mulige historier
+  `ALTER TABLE sager ADD COLUMN opfoelgning TEXT`,
+  `ALTER TABLE sagsforslag ADD COLUMN aendret TEXT`,
+  `CREATE INDEX noter_sag ON noter(sag_id) WHERE sag_id IS NOT NULL`,
+  `CREATE INDEX sag_fund_fund ON sag_fund(fund_id)`,
+  `CREATE INDEX kontakt_sag ON kontaktpersoner(sag_id)`,
+  `CREATE INDEX kontakt_fund ON kontaktpersoner(fund_id)`,
+  // Se de fund igennem, der allerede er der
+  `INSERT OR REPLACE INTO indstillinger VALUES('moenstre_venter','1')`,
 ]]
 
 let klar: Promise<void> | null = null

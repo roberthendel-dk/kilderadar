@@ -4,12 +4,12 @@
   color-scheme: light;
   --nav: #19192e; --nav2: #26263f; --bg: #f6f6fa; --kort: #fff; --ink: #191a2c; --dim: #5c5d73; --kant: #e4e4ee; --felt: #efeff6;
   --lilla: #7353e8; --lillatxt: #6241db; --lime: #c6f773; --lav: #e8e1ff; --fersk: #ffe5d9; --himmel: #e4f2ff; --mark: #ddf9ac;
-  --ok: #4dc58b; --adv: #ffb84c; --fejl: #b92c3e; --spor: #dcdce8;
+  --ok: #4dc58b; --adv: #ffb84c; --fejl: #b92c3e; --spor: #dcdce8; --soejle: #b9bacb;
 }
 :root[data-tema='moerk'] {
   color-scheme: dark;
   --nav: #10101e; --nav2: #23233b; --bg: #161627; --kort: #20203a; --ink: #f1f1f8; --dim: #aeafc6; --kant: #343452; --felt: #2a2a47;
-  --lillatxt: #b9a8ff; --lav: #3b3168; --fersk: #573a33; --himmel: #25405c; --mark: #4c6424; --fejl: #ff9aa6; --spor: #3a3a58;
+  --lillatxt: #b9a8ff; --lav: #3b3168; --fersk: #573a33; --himmel: #25405c; --mark: #4c6424; --fejl: #ff9aa6; --spor: #3a3a58; --soejle: #6a6b8a;
 }
 @theme inline {
   --font-sans: 'Inter Variable', system-ui, sans-serif;

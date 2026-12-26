@@ -3,6 +3,7 @@ import { erLoggetInd, facit, login, logUd, type Env } from './login'
 import * as F from './fund'
 import * as K from './kilder'
 import * as P from './profiler'
+import * as S from './sager'
 import { koer, omregnTrin, regelaendring } from './scan'
 import { sikrSkema } from './skema'
 import { bogfoer, taelDb, type Forbrug } from './taeldb'
@@ -44,7 +45,7 @@ async function rute(r: Request, env: Env, f: Forbrug): Promise<Response> {
   if (er('POST', 'fund', 'laest')) return svar(await F.alleLaest(db, F.laesSpoergsmaal(u.searchParams)))
   if (er('GET', 'fund', '#')) return svar(await F.hentEt(db, +sti[1]))
   if (er('PUT', 'tags', '#')) return svar(await F.saetTags(db, +sti[1], (await krop(r)).tags))
-  if (er('POST', 'noter')) { const b = await krop(r); return svar(await F.nyNote(db, Number(b.fund) || 0, b.tekst), 201) }
+  if (er('POST', 'noter')) { const b = await krop(r); return svar(await F.nyNote(db, b, b.tekst), 201) }
   if (er('PUT', 'noter', '#')) return svar(await F.retNote(db, +sti[1], (await krop(r)).tekst))
   if (er('DELETE', 'noter', '#')) { await F.sletNote(db, +sti[1]); return svar({ ok: true }) }
   if (er('GET', 'kilder')) return svar(await K.hentKilder(db))
@@ -81,6 +82,20 @@ async function rute(r: Request, env: Env, f: Forbrug): Promise<Response> {
   if (er('POST', 'scan', 'trin')) return svar(await koer(env, db, f, { manuel: true }))
   if (er('POST', 'ignorer', '#')) { await P.ignorer(db, +sti[1]); return svar({ ok: true }) }
   if (er('DELETE', 'ignorer', '#')) { await P.fjernIgnorer(db, +sti[1]); return svar({ ok: true }) }
+  if (er('GET', 'sager')) return svar(await S.hentSager(db))
+  if (er('POST', 'sager')) return svar({ id: await S.nySag(db, await krop(r)) }, 201)
+  if (er('GET', 'sager', '#')) return svar(await S.hentSag(db, +sti[1]))
+  if (er('PUT', 'sager', '#')) { await S.retSag(db, +sti[1], await krop(r)); return svar({ ok: true }) }
+  if (er('DELETE', 'sager', '#')) { await S.sletSag(db, +sti[1]); return svar({ ok: true }) }
+  if (er('POST', 'sagfund', '#')) { const b = await krop(r); await S.laegISag(db, +sti[1], b.ider, b.forslag); return svar({ ok: true }) }
+  if (er('DELETE', 'sagfund', '#')) { await S.tagUdAfSag(db, +sti[1], (await krop(r)).ider); return svar({ ok: true }) }
+  if (er('PUT', 'forslag', '#')) { await S.saetForslag(db, +sti[1], (await krop(r)).tilstand); return svar({ ok: true }) }
+  if (er('PUT', 'graenser')) { await S.gemGraenser(db, await krop(r)); return svar({ ok: true }) }
+  if (er('POST', 'moenstre')) { await S.koerMoenstre(db); return svar({ ok: true }) }
+  if (er('POST', 'kontakter')) { const b = await krop(r); return svar(await S.nyKontakt(db, b, b), 201) }
+  if (er('PUT', 'kontakter', '#')) return svar(await S.retKontakt(db, +sti[1], await krop(r)))
+  if (er('DELETE', 'kontakter', '#')) { await S.sletKontakt(db, +sti[1]); return svar({ ok: true }) }
+  if (er('GET', 'statistik')) return svar(await S.hentStatistik(db, Number(u.searchParams.get('dage'))))
   if (er('GET', 'indstillinger')) return svar({ navn: (await db.prepare(`SELECT vaerdi FROM indstillinger WHERE noegle='navn'`).first<string>('vaerdi')) ?? 'Robert' })
   if (er('PUT', 'indstillinger')) {
     const n = String((await krop(r)).navn ?? '').trim().slice(0, 60)
