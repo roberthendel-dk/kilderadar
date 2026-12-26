@@ -27,6 +27,8 @@ Under **Personer** kan du indsætte byrådet på én gang: `Navn; parti; kommune
 
 Skriv aldrig koden i en chat, en mail eller her på GitHub. Brug ikke din almindelige adgangskode. Appen afviser den.
 
+**Hvor tit:** Hvert ord søges automatisk højst én gang i timen. Du kan vælge sjældnere under **Ret profil**. Vil du ikke vente, så tryk **Scan nu**. Den kan bruges hvert 5. minut.
+
 **Ret, hvad der bliver fundet:** Klik på en søgeprofil i menuen, og vælg **Ret profil**. **Prøv profilen** viser, hvad ændringen gør ved de fund, du allerede har. Under et fund kan du vælge **Vis færre af den slags**. Under **Relevans** bestemmer du, hvad der trækker et fund op.
 
 **Relevansscoren** viser, hvor godt et fund passer til dine søgeord. Den siger intet om, hvorvidt oplysningerne er rigtige.

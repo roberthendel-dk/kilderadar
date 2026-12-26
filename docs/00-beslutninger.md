@@ -23,7 +23,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. decembe
 - **B-02 Den manuelle runde er platformuafhængig.** Platforme og kildetyper er rækker i databasen.
 - **B-03 Ingen regulære udtryk pr. søgeord i scanningen.** En lokal måling (Node 22, 3 svar med 25 opslag, 60 regler) gav 33–45 ms ved første kørsel med regulære udtryk mod 5–6 ms med normalisering og ordopslag. Grænsen er 10 ms. Tallene er en indikation og ikke målt på Cloudflare.
 - **B-04 Én Cron Trigger hvert minut** med højst 3 søgninger og 1 opdateringskald.
-- **B-05 Scanningsinterval beregnes og vises ærligt.** Op til 45 forskellige søgeord giver 15 minutter. 60 ord giver 20 minutter.
+- **B-05 Scanningsinterval beregnes og vises ærligt.** Se B-38 for intervallet.
 - **B-06 Adgangsnøgle på 128 bit** i stedet for adgangskode. Kun hash af nøglen gemmes.
 - **B-07 Scoren beregnes i Workeren ved registrering.** Ved ændrede vægte genberegnes den i små portioner via køen.
 - **B-08 Hentet indhold og eget arbejde ligger i hver sin tabel,** så et slettet opslag kan tømmes, uden at noter forsvinder.
@@ -52,7 +52,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. decembe
 
 - **B-27 Bluesky bruges med en app-adgangskode.** Appen logger ind på en gratis konto og sender aldrig andet end koder i formatet xxxx-xxxx-xxxx-xxxx. Kontoen bør kun bruges til Kilderadar. Koden ligger som Secret. De midlertidige sessionsnøgler ligger i databasen, så der ikke logges ind på ny hvert minut.
 - **B-28 Steder og emner er to slags profiler.** En emneprofil, fx Skoler og børn, giver kun fund, når opslaget også nævner et sted fra de stedprofiler, den er knyttet til. Derfor koster emneprofiler ingen ekstra søgninger.
-- **B-29 Navne på personer søges én gang i timen.** Steder søges oftere.
+- **B-29 Navne på personer søges én gang i timen.**
 - **B-30 Højst 25 opslag pr. søgning og 30 vurderinger pr. kørsel.** Resten tages i næste minut. Det holder CPU-tiden nede og taber intet, medmindre en enkelt søgning giver over 25 nye opslag mellem to scanninger.
 - **B-31 Et opslag regnes først som slettet, når det mangler to gange i træk.** Derefter tømmes teksten, og noterne bliver.
 - **B-32 Loggen viser kun scanninger med nye fund eller fejl.** Ellers ville den få 1.440 linjer om dagen.
@@ -61,6 +61,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 3, 26. decembe
 - **B-35 "Høj aktivitet" kræver mindst 30 fund på 30 dage** at sammenligne med. Før det vises mærket ikke på rigtige fund.
 - **B-36 Mindste aktivitet pr. søgeprofil er udeladt.** Et opslag uden reaktioner kan være den bedste historie. Aktivitet indgår i scoren.
 - **B-37 Notifikationer pr. profil** vises først i fase 5, hvor de bliver bygget.
+- **B-38 Højst én automatisk søgning i timen pr. ord.** Ønsket af brugeren 26. december 2026. Erstatter 15 minutter. Undtaget er **Scan nu**, nye forsøg efter en fejl og resten af en søgning, der gav for mange opslag til én kørsel.
 
 ## Konflikter i kravene, og hvordan de er løst
 

@@ -29,7 +29,7 @@ tests/  docs/  mockups/
 
 **Match:** Teksten normaliseres én gang (små bogstaver, æ/ø/å) og deles i ord. Hele ord slås op direkte, præfikser og fraser sammenlignes med almindelig tekstsøgning. Ingen regulære udtryk pr. søgeord, se B-03.
 
-**Interval:** Hver opgave har sit eget interval. Steder følger profilen (15 minutter som standard). Navne og fulgte profiler tager 60 minutter. Er der flere opgaver, end 3 i minuttet kan nå, strækkes alle intervaller lige meget. Det beregnede tal vises under Integrationer og ved søgeprofilen.
+**Interval:** Hver opgave har sit eget interval. Steder følger profilen (60 minutter er både standard og minimum). Navne og fulgte profiler tager 60 minutter. Er der flere opgaver, end 3 i minuttet kan nå, strækkes alle intervaller lige meget. Det beregnede tal vises under Integrationer og ved søgeprofilen.
 
 **Scan nu** gør alle søgninger forfaldne med det samme og kan bruges hvert 5. minut. Browseren viser fremdriften.
 
@@ -37,7 +37,7 @@ tests/  docs/  mockups/
 
 Skøn fra fase 0. Appen viser dagens faktiske forbrug under Integrationer.
 
-Målt lokalt i fase 3 med 26 søgninger og ingen nye fund: ca. 15 skrevne og 86 læste rækker pr. kørsel med tre søgninger og ca. 4 skrevne og 60 læste rækker pr. kørsel uden søgninger. Med runde hvert 15. minut svarer det til omkring 15.000 skrevne og 120.000 læste rækker i døgnet, før nye fund og brug af appen. Det er ikke målt på Cloudflare.
+Målt lokalt i fase 3 med 26 søgninger og ingen nye fund: ca. 15 skrevne og 86 læste rækker pr. kørsel med tre søgninger og ca. 4 skrevne og 60 læste rækker pr. kørsel uden søgninger. Den gang med runde hvert 15. minut svarede det til omkring 15.000 skrevne og 120.000 læste rækker i døgnet, før nye fund og brug af appen. Det er ikke målt på Cloudflare.
 
 | Ressource | Grænse | Beregning | Skøn | Andel |
 |---|---:|---|---:|---:|

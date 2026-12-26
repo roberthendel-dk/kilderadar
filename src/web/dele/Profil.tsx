@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Trash2, X } from 'lucide-react'
 import type { Ord, Personregel, ProfilFuld, ProfilInd, Proeve, Relevans } from '../../faelles/typer'
-import { goerKlar, rundetid, soegeplan, vurder } from '../../faelles/regler'
+import { goerKlar, INTERVALLER, rundetid, soegeplan, vurder } from '../../faelles/regler'
 import type { Lager } from '../lager/lager'
 import { Vindue } from './dialoger'
 import { Ordfelt } from './Ordfelt'
@@ -13,7 +13,7 @@ export const hver = (min: number) => (min < 60 ? `hvert ${min}. minut` : min ===
 /** Kører til alle fund er vurderet efter de nye regler */
 export async function vurderAlle(lager: Lager) { for (let i = 0; i < 400 && (await lager.omregn()) > 0; i++); }
 
-const TOM: ProfilInd = { navn: '', beskrivelse: '', farve: FARVER[6], aktiv: true, erSted: false, stederFra: [], sprog: 'da', interval: 15, ord: [] }
+const TOM: ProfilInd = { navn: '', beskrivelse: '', farve: FARVER[6], aktiv: true, erSted: false, stederFra: [], sprog: 'da', interval: 60, ord: [] }
 export function Profilskaerm({ id, ...x }: Sidehjaelp & { id: number | null }) {
   const [alle, setAlle] = useState<ProfilFuld[] | null>(null), [v, setV] = useState<ProfilInd>(TOM), [andet, setAndet] = useState<{ personer: Personregel[]; relevans: Relevans; proeve: Proeve[] } | null>(null)
   const [fejl, setFejl] = useState(''), [i, setI] = useState(false), [slet, setSlet] = useState(false), [vis, setVis] = useState<'med' | 'fra'>('med')
@@ -55,7 +55,7 @@ export function Profilskaerm({ id, ...x }: Sidehjaelp & { id: number | null }) {
             <div className="flex flex-wrap gap-2">{steder.map(p => <label key={p.id} className={`tag !min-h-10 cursor-pointer !px-3 ${v.stederFra.includes(p.id) ? '' : '!bg-felt'}`}><input type="checkbox" className="size-4 accent-[#7353E8]" checked={v.stederFra.includes(p.id)} onChange={e => s({ stederFra: e.target.checked ? [...v.stederFra, p.id] : v.stederFra.filter(y => y !== p.id) })} />{p.navn}</label>)}</div></fieldset>}
           <Ordfelt id="o3" label="Og også mindst ét af" hjaelp="Valgfrit. Så skal opslaget ramme begge lister." ord={ord('ogsaa')} saet={saet('ogsaa')} rolle="ogsaa" />
           <Ordfelt id="o4" label="Må ikke indeholde" hjaelp='Kun hele ord, medmindre du skriver en stjerne. "køb" rammer ikke "København".' ord={ord('ikke')} saet={saet('ikke')} rolle="ikke" farve="!bg-fersk" />
-          <div className="grid gap-4 sm:grid-cols-2"><label className="font-semibold">Hvor tit?<select className="ind mt-1 !font-normal" value={v.interval} onChange={e => s({ interval: +e.target.value })}>{[15, 30, 60, 180].map(n => <option key={n} value={n}>{hver(n).replace('h', 'H')}</option>)}</select></label>
+          <div className="grid gap-4 sm:grid-cols-2"><label className="font-semibold">Hvor tit?<select className="ind mt-1 !font-normal" value={Math.max(60, v.interval)} onChange={e => s({ interval: +e.target.value })}>{INTERVALLER.map(n => <option key={n} value={n}>{hver(n).replace('h', 'H')}</option>)}</select></label>
             <label className="font-semibold">Sprog<select className="ind mt-1 !font-normal" value={v.sprog} onChange={e => s({ sprog: e.target.value as 'da' | 'alle' })}><option value="da">Spring fremmede sprog over</option><option value="alle">Alle sprog</option></select></label></div>
           <div className="grid gap-2.5"><label className="flex items-start gap-2.5"><input type="checkbox" className="mt-1 size-4 accent-[#7353E8]" checked={v.erSted} disabled={!!brugtAf.length} onChange={e => s({ erSted: e.target.checked })} /><span>Ordene er steder<span className="block text-[13px] text-dim">{brugtAf.length ? `Bruges som område i ${brugtAf.map(p => p.navn).join(', ')}.` : 'Så kan andre profiler bruge dem som område, og de giver point for sted.'}</span></span></label>
             <label className="flex items-center gap-2.5"><input type="checkbox" className="size-4 accent-[#7353E8]" checked={v.aktiv} onChange={e => s({ aktiv: e.target.checked })} />Profilen er slået til</label></div>

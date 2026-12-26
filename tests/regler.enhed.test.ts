@@ -78,8 +78,9 @@ describe('score', () => {
 describe('søgeplan', () => {
   it('søger ens ord én gang, og emneprofiler koster ikke ekstra', () => {
     const s = soegeplan(R), kun = soegeplan({ ...R, profiler: STANDARDPROFILER.slice(0, 2) })
-    expect(s).toEqual(kun); expect(new Set(s.map(x => x.ord.toLowerCase())).size).toBe(s.length); expect(rundetid(s)).toBe(15)
+    expect(s).toEqual(kun); expect(new Set(s.map(x => x.ord.toLowerCase())).size).toBe(s.length); expect(rundetid(s)).toBe(60)
   })
+  it('søger aldrig oftere end én gang i timen', () => expect(soegeplan({ ...R, profiler: [p({ erSted: true, interval: 15, ord: STANDARDPROFILER[0].ord })] }).every(x => x.minutter === 60)).toBe(true))
   it('strækker rundetiden, når der er for mange ord', () => {
     const l = (n: number, m = 15) => Array.from({ length: n }, () => ({ minutter: m }))
     expect([rundetid([]), rundetid(l(45)), rundetid(l(60)), rundetid(l(45, 60))]).toEqual([0, 15, 20, 60])

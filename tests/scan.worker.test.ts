@@ -57,7 +57,7 @@ describe('scanning', () => {
     await db.prepare('UPDATE scanningskoe SET naeste=?').bind(iso(-1)).run()
     const b = falsk(), ialt = (await koe()).length; let t = await trin(b); expect(b.q).toHaveLength(3); expect(t.tilbage).toBe(ialt - 3)
     while (t.tilbage) t = await trin(b); expect(b.q).toHaveLength(ialt); expect(new Set(b.q).size).toBe(ialt); expect(b.kald.filter(k => k.endsWith('createSession'))).toHaveLength(1)
-    await trin(b, 5); expect(b.q).toHaveLength(ialt); await trin(b, 16); expect(b.q).toHaveLength(ialt + 3)
+    await trin(b, 59); expect(b.q).toHaveLength(ialt); await trin(b, 61); expect(b.q).toHaveLength(ialt + 3)
   })
   it('genoptager en opgave fra en kørsel, der blev afbrudt', async () => {
     await kunEt(); await db.prepare('UPDATE scanningskoe SET laast_til=?').bind(iso(2)).run(); const b = falsk({ soeg: () => [post('Fensmark')] })
@@ -71,7 +71,7 @@ describe('scanning', () => {
   })
   it('spørger kun efter nyt næste gang', async () => {
     await kunEt(); const siden: string[] = [], b = falsk({ soeg: (_q, s) => { siden.push(s); return [post('Fensmark', { tid: iso(-10) })] } })
-    await trin(b); await trin(b, 16); expect(siden).toEqual([iso(-3 * 1440), iso(-25)])
+    await trin(b); await trin(b, 61); expect(siden).toEqual([iso(-3 * 1440), iso(-25)])
   })
 })
 

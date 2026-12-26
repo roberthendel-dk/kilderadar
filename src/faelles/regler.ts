@@ -125,9 +125,12 @@ export function vurder(k: Klar, o: Vurderes, nu: Date): Vurdering {
 }
 
 /** Alt, der skal søges efter på Bluesky. Ens ord søges kun én gang, og en profil med steder fra andre profiler lægger intet til */
+/** Ingen søgning gentages automatisk oftere end dette */
+export const MINDST_MINUTTER = 60
+export const INTERVALLER = [60, 180, 360, 720]
 export function soegeplan(r: Regelsaet): { ord: string; minutter: number }[] {
   const ud = new Map<string, { ord: string; minutter: number }>()
-  const laeg = (ord: string, minutter: number) => { const k = ord.toLowerCase(), f = ud.get(k); if (!f) ud.set(k, { ord, minutter }); else f.minutter = Math.min(f.minutter, minutter) }
+  const laeg = (ord: string, oensket: number) => { const minutter = Math.max(MINDST_MINUTTER, oensket), k = ord.toLowerCase(), f = ud.get(k); if (!f) ud.set(k, { ord, minutter }); else f.minutter = Math.min(f.minutter, minutter) }
   const p = r.profiler.filter(p => p.aktiv), aktive = new Set(p.map(x => x.id))
   const brug = (l: Ord[], min: number) => l.forEach(o => laeg(o.ord, min))
   for (const x of p) if (!x.ord.some(o => o.rolle === 'ogsaa') && !x.stederFra.some(s => aktive.has(s))) brug(x.ord.filter(o => o.rolle === 'mindst_et'), x.interval)

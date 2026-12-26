@@ -83,6 +83,10 @@ export const MIGRERINGER: string[][] = [[
   `INSERT INTO scoreregler(kategori,ord,vaegt) VALUES${Object.entries(STANDARDVAEGTE).map(([k, v]) => `('vaegt','${k}',${v})`).join(',')}`,
   // Egne opslag fra før fase 3 vurderes også
   `INSERT INTO scanningskoe(opgave,noegle,naeste) VALUES('omregn','alle','2026-01-01T00:00:00.000Z')`,
+], [
+  // Version 0.3.1: højst én søgning i timen pr. ord
+  `UPDATE soegeprofiler SET interval_min=60 WHERE interval_min<60`,
+  `UPDATE scanningskoe SET interval_min=60 WHERE opgave='ord' AND interval_min<60`,
 ]]
 
 let klar: Promise<void> | null = null

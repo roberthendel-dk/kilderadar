@@ -1,8 +1,12 @@
 # Testrapport
 
+## Version 0.3.1, 26. december 2026
+
+Højst én automatisk søgning i timen pr. ord (B-38). 132 automatiske tests og browsertesten for fase 3 er bestået. Brugeren har bekræftet login og en prøvesøgning på det rigtige Bluesky (test 20, med login).
+
 ## Fase 3, 26. december 2026
 
-Bluesky er afprøvet mod en lokal efterligning, der svarer i samme format. **Der er ikke søgt på det rigtige Bluesky endnu.**
+Bluesky er afprøvet mod en lokal efterligning, der svarer i samme format. Det rigtige Bluesky blev først afprøvet efter udgivelsen, se ovenfor.
 
 | Nr. | Test | Resultat |
 |---|---|---|

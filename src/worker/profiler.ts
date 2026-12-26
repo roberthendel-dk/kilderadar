@@ -1,5 +1,5 @@
 import { Brugerfejl, type Integration, type Ord, type ProfilInd, type ProfilFuld, type Proeve, type Relevans, type Vaegte } from '../faelles/typer'
-import { laesOrd, rundetid, soegeplan } from '../faelles/regler'
+import { INTERVALLER, laesOrd, MINDST_MINUTTER, rundetid, soegeplan } from '../faelles/regler'
 import { titel } from '../faelles/tekst'
 import { STANDARDINSTITUTION, STANDARDSIGNAL, STANDARDVAEGTE } from '../faelles/standard'
 import { Bluesky, BskyFejl, erSatOp, type BskyEnv, type Hent } from './bluesky'
@@ -31,7 +31,7 @@ export async function gemProfil(db: D1Database, id: number | null, p: ProfilInd)
   const andre = await hentProfiler(db), steder = p.erSted ? [] : (Array.isArray(p.stederFra) ? p.stederFra : []).filter(s => s !== id && andre.some(a => a.id === s && a.erSted))
   const brugt = id && !p.erSted ? andre.find(a => a.stederFra.includes(id!)) : null
   if (brugt) throw new Brugerfejl(`Profilen bruges som område i "${brugt.navn}" og skal derfor bestå af steder.`)
-  const v = [navn, kort(p.beskrivelse, 300), /^#[0-9a-f]{6}$/i.test(p.farve) ? p.farve : '#7353E8', p.aktiv === false ? 0 : 1, p.erSted ? 1 : 0, JSON.stringify(steder), p.sprog === 'alle' ? 'alle' : 'da', [15, 30, 60, 180].includes(p.interval) ? p.interval : 15]
+  const v = [navn, kort(p.beskrivelse, 300), /^#[0-9a-f]{6}$/i.test(p.farve) ? p.farve : '#7353E8', p.aktiv === false ? 0 : 1, p.erSted ? 1 : 0, JSON.stringify(steder), p.sprog === 'alle' ? 'alle' : 'da', INTERVALLER.includes(p.interval) ? p.interval : MINDST_MINUTTER]
   if (id !== null && !(await db.prepare('UPDATE soegeprofiler SET navn=?,beskrivelse=?,farve=?,aktiv=?,er_sted=?,steder_fra=?,sprog=?,interval_min=? WHERE id=?').bind(...v, id).run()).meta.changes) throw new Brugerfejl('Profilen findes ikke længere.', 'findes_ikke', 404)
   id ??= (await db.prepare('INSERT INTO soegeprofiler(navn,beskrivelse,farve,aktiv,er_sted,steder_fra,sprog,interval_min,sortering) VALUES(?,?,?,?,?,?,?,?,(SELECT coalesce(max(sortering),0)+1 FROM soegeprofiler)) RETURNING id').bind(...v).first<number>('id'))!
   await db.batch([

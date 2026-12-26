@@ -7,7 +7,7 @@ const o = (rolle: Ord['rolle'], s: string): Ord[] => s.split(',').map(x => {
   return { ...laesOrd(fl ? ord.slice(0, -1) : ord)!, rolle, flertydigt: fl, undtagelser: u.flatMap(y => y.split('/')) }
 })
 const STOETTE = 'kommune*, kommunal*, byråd*, borgmester*, politi*, brand*, skole*, børnehave*, borger*, beboer*, trafik*, lokalplan*, by, byen, landsby*, sygehus*, station, torv*, havn*'
-const p = (id: number, navn: string, farve: string, beskrivelse: string, erSted: boolean, ord: Ord[]): ProfilFuld => ({ id, navn, farve, beskrivelse, aktiv: true, erSted, stederFra: erSted ? [] : [1, 2], sprog: 'da', interval: 15, ord })
+const p = (id: number, navn: string, farve: string, beskrivelse: string, erSted: boolean, ord: Ord[]): ProfilFuld => ({ id, navn, farve, beskrivelse, aktiv: true, erSted, stederFra: erSted ? [] : [1, 2], sprog: 'da', interval: 60, ord })
 
 export const STANDARDPROFILER: ProfilFuld[] = [
   p(1, 'Næstved', '#7353E8', 'Byer og steder i Næstved Kommune', true, [...o('mindst_et', 'Næstved?, Naestved?, Fensmark, Glumsø, Fuglebjerg, Herlufmagle, Karrebæksminde, Karrebæk, Hyllinge?, Sandved, Rønnebæk, Mogenstrup?, Holme-Olstrup, Tappernøje, Brøderup, Toksværd'), ...o('stoette', STOETTE), ...o('ikke', 'boligannonce, salg, køb, udlejning')]),
