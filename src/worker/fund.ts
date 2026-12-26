@@ -93,7 +93,7 @@ export async function hentOverblik(db: D1Database, satOp = false): Promise<Overb
     db.prepare(`SELECT p.id,p.navn,p.farve,(SELECT count(DISTINCT m.fund_id) FROM arbejde a JOIN fund_match m ON m.fund_id=a.fund_id WHERE a.status='ulaest' AND m.profil_id=p.id) ulaeste FROM soegeprofiler p WHERE p.aktiv=1 ORDER BY p.sortering,p.id`),
     db.prepare(`SELECT f.id,f.overskrift,f.tekst,f.slettet_hos_kilden slettet,a.opfoelgning dato,0 sag FROM arbejde a JOIN fund f ON f.id=a.fund_id WHERE a.opfoelgning IS NOT NULL AND a.status NOT IN(${ARKIV}) UNION ALL SELECT id,titel,NULL,NULL,opfoelgning,1 FROM sager WHERE opfoelgning IS NOT NULL AND status NOT IN(${ARKIV}) ORDER BY dato LIMIT 5`),
     db.prepare(`SELECT m.ord,count(DISTINCT m.fund_id) antal FROM fund f JOIN fund_match m ON m.fund_id=f.id WHERE f.registreret>? GROUP BY m.ord ORDER BY antal DESC,m.ord LIMIT 6`).bind(new Date(Date.now() - 864e5).toISOString()),
-    db.prepare(`SELECT noegle,vaerdi FROM indstillinger WHERE noegle IN('seneste_scanning','bluesky_fejl','bluesky_pause','maaling_start','stigninger')`),
+    db.prepare(`SELECT noegle,vaerdi FROM indstillinger WHERE noegle IN('seneste_scanning','bluesky_fejl','bluesky_pause','maaling_start','stigninger','seneste_kopi') UNION ALL SELECT 'start',koert FROM skemaversion WHERE version=1`),
     db.prepare(`SELECT (SELECT count(*) FROM sagsforslag WHERE tilstand='ny') f,(SELECT count(*) FROM sager WHERE status NOT IN(${ARKIV})) s`),
   ])
   const valg = Object.fromEntries(r[9].results.map(x => [x.noegle, x.vaerdi]))
@@ -104,6 +104,7 @@ export async function hentOverblik(db: D1Database, satOp = false): Promise<Overb
     emner: r[8].results as any, scan: { satOp, seneste: valg.seneste_scanning ?? null, fejl: valg.bluesky_fejl || null, paaPause: valg.bluesky_pause === '1' },
     kommende: r[7].results.map(x => ({ id: x.id, titel: titel(x as any), dato: x.dato, ...(x.sag ? { sag: true } : {}) })),
     forslag: r[10].results[0].f, sager: r[10].results[0].s, maaledage: valg.maaling_start ? Math.floor((Date.now() - Date.parse(valg.maaling_start)) / 864e5) : 0, stigninger: valg.stigninger ? JSON.parse(valg.stigninger) : [],
+    kopiDage: Math.floor((Date.now() - Date.parse(valg.seneste_kopi ?? valg.start)) / 864e5),
   }
 }
 

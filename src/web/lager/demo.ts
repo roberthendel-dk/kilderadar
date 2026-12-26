@@ -98,7 +98,7 @@ export async function startDemo(): Promise<Lager> {
         emner: [...data.fund.filter(f => f.registreret > doegn).flatMap(f => [...new Set(f.match.map(m => m.ord))]).reduce((m, o) => m.set(o, (m.get(o) ?? 0) + 1), new Map<string, number>())].map(([ord, antal]) => ({ ord, antal })).sort((x, y) => y.antal - x.antal || x.ord.localeCompare(y.ord, 'da')).slice(0, 6),
         scan: { satOp: true, seneste: data.scan.seneste, fejl: null, paaPause: data.scan.pause },
         kommende: [...a.filter(f => f.opfoelgning).map(f => ({ id: f.id, titel: titel(f), dato: f.opfoelgning! })), ...data.sager.filter(s => s.opfoelgning && !ARKIVSTATUS.includes(s.status)).map(s => ({ id: s.id, titel: s.titel, dato: s.opfoelgning!, sag: true }))].sort((x, y) => (x.dato < y.dato ? -1 : 1)).slice(0, 5),
-        forslag: visForslag().length, sager: data.sager.filter(s => !ARKIVSTATUS.includes(s.status)).length, maaledage: 21, stigninger: [{ ord: 'børnehus*', nu: 5, normalt: .4, slags: 'stigning' as const }],
+        forslag: visForslag().length, sager: data.sager.filter(s => !ARKIVSTATUS.includes(s.status)).length, maaledage: 21, kopiDage: 0, stigninger: [{ ord: 'børnehus*', nu: 5, normalt: .4, slags: 'stigning' as const }],
       }
     },
     async fund(s) {
@@ -236,6 +236,18 @@ export async function startDemo(): Promise<Lager> {
     async statistik(dage) {
       return optaelStatistik(dage, data.fund.map(f => ({ id: f.id, tid: f.registreret, manuel: f.manuel, status: f.status, gemt: f.gemt, sag: data.sager.some(s => s.fund.includes(f.id)) })), data.profiler, data.fund.flatMap(f => f.match.map(m => ({ fund: f.id, ...m }))), data.sager.map(s => s.oprettet), new Date())
     },
+    async eksport(alt) {
+      const arbejdet = (f: Fund) => alt || f.manuel || f.gemt || !!f.opfoelgning || !['ulaest', 'laest', 'irrelevant'].includes(f.status) || !!f.antalNoter || !!f.tags.length || !!f.sager.length || data.kontakter.some(k => k.fund === f.id), n = <T,>(f: Fund, v: T) => (f.manuel ? v : null)
+      return structuredClone({
+        fund: data.fund.map(ud).filter(arbejdet).map(f => ({ id: f.id, platform: data.platforme.find(p => p.id === f.platform)?.navn ?? f.platform, url: f.url, registreret: f.registreret, offentliggjort: f.offentliggjort, overskrift: n(f, f.overskrift), tekst: n(f, f.tekst), afsender: n(f, f.afsenderNavn), forum: n(f, f.forum), status: f.status, gemt: f.gemt, opfoelgning: f.opfoelgning, relevans: f.score, tags: f.tags, profiler: [...new Set(f.match.map(m => data.profiler.find(p => p.id === m.profil)?.navn ?? ''))].filter(Boolean), sager: f.sager.map(s => s.id) })),
+        noter: [...data.noter.map(x => ({ fund: x.fund, sag: null, tekst: x.tekst, oprettet: x.oprettet })), ...data.sagsnoter.map(x => ({ fund: null, sag: x.sag, tekst: x.tekst, oprettet: x.oprettet }))],
+        sager: data.sager.map(({ id, titel, status, opfoelgning, oprettet }) => ({ id, titel, status, opfoelgning, oprettet })), kontakter: data.kontakter.map(({ fund, sag, navn, rolle, telefon, mail }) => ({ fund: fund ?? null, sag: sag ?? null, navn, rolle, telefon, mail })),
+      })
+    },
+    // Opdigtede data må aldrig kunne havne i den rigtige database
+    async kopi() { throw new Brugerfejl('Demoen kan ikke sikkerhedskopieres.') },
+    async kopiTaget() {},
+    async laegKopiInd() { throw new Brugerfejl('Demoen kan ikke få lagt en kopi ind.') },
     async indstillinger() { return { navn: data.navn } },
     async gemIndstillinger(i) { if (!i.navn.trim()) throw new Brugerfejl('Skriv et navn.'); data.navn = i.navn.trim(); await gem(); return { navn: data.navn } },
   }

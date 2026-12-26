@@ -7,9 +7,9 @@ export async function kald<T>(metode: string, sti: string, data?: unknown): Prom
   let r: Response
   try {
     r = await fetch('/api/' + sti, {
-      method: metode, credentials: 'same-origin', signal: AbortSignal.timeout(20000),
+      method: metode, credentials: 'same-origin', signal: AbortSignal.timeout(sti.startsWith('kopi') ? 60000 : 20000),
       headers: metode === 'GET' ? {} : { 'X-Kilderadar': '1', 'Content-Type': 'application/json' },
-      body: metode === 'GET' ? undefined : JSON.stringify(data ?? {}),
+      body: metode === 'GET' ? undefined : typeof data === 'string' ? data : JSON.stringify(data ?? {}),
     })
   } catch { throw new Brugerfejl('Der er ikke forbindelse til Kilderadar. Tjek dit net, og prøv igen.', 'net') }
   const j: any = await r.json().catch(() => null)
@@ -82,6 +82,10 @@ export const apiLager: Lager = {
   retKontakt: (id, k) => kald('PUT', 'kontakter/' + id, k),
   sletKontakt: id => kald('DELETE', 'kontakter/' + id),
   statistik: dage => kald('GET', 'statistik?dage=' + dage),
+  eksport: alt => kald('GET', 'eksport' + (alt ? '?alt=1' : '')),
+  kopi: async () => JSON.stringify(await kald('GET', 'kopi')),
+  kopiTaget: () => kald('POST', 'kopi/taget'),
+  laegKopiInd: (maade, data) => kald('POST', 'kopi/' + maade, data),
   indstillinger: () => kald('GET', 'indstillinger'),
   gemIndstillinger: i => kald('PUT', 'indstillinger', i),
 }

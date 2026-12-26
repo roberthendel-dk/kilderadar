@@ -1,6 +1,6 @@
 # Beslutninger
 
-Går forud for prompten og kravspecifikationen. Status efter fase 4, 26. december 2026.
+Går forud for prompten og kravspecifikationen. Status efter fase 5, 26. december 2026.
 
 ## Kontrollerede forudsætninger
 
@@ -27,7 +27,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 4, 26. decembe
 - **B-06 Adgangsnøgle på 128 bit** i stedet for adgangskode. Kun hash af nøglen gemmes.
 - **B-07 Scoren beregnes i Workeren ved registrering.** Ved ændrede vægte genberegnes den i små portioner via køen.
 - **B-08 Hentet indhold og eget arbejde ligger i hver sin tabel,** så et slettet opslag kan tømmes, uden at noter forsvinder.
-- **B-09 Notifikationer sendes uden indhold.** Appens service worker henter selv teksten bagefter. Det sparer kryptering på serveren, og teksten passerer ikke Apples eller Googles push-tjeneste.
+- **B-09 Udgår.** Se B-50.
 - **B-10 Demodata ligger i browseren** og har ingen vej til databasen.
 - **B-11 Et besøg er slut efter 30 minutter uden aktivitet.** "Nye fund" tæller fra seneste afsluttede besøg.
 - **B-12 Manuelt gemte fund uden tekst får ingen score.** De vises med "Ikke vurderet".
@@ -60,7 +60,7 @@ Går forud for prompten og kravspecifikationen. Status efter fase 4, 26. decembe
 - **B-34 Fund i arkivet og egne opslag kan slettes for altid,** enkeltvis eller flere ad gangen. Noterne slettes med. Appen husker kun opslagets ID i 180 dage, så scanningen ikke finder det igen. Ønsket af brugeren.
 - **B-35 "Høj aktivitet" kræver mindst 30 fund på 30 dage** at sammenligne med. Før det vises mærket ikke på rigtige fund.
 - **B-36 Mindste aktivitet pr. søgeprofil er udeladt.** Et opslag uden reaktioner kan være den bedste historie. Aktivitet indgår i scoren.
-- **B-37 Notifikationer pr. profil** vises først i fase 5, hvor de bliver bygget.
+- **B-37 Udgår.** Se B-50.
 - **B-38 Der søges kun, når brugeren trykker Scan nu.** Ønsket af brugeren 26. december 2026. Erstatter først hvert 15. minut og siden hver dag kl. 6. Under Integrationer kan der stadig vælges hver dag kl. 6 eller hver time. Valget gælder alle søgeprofiler. Lukkes browseren under en scanning, gør serveren den færdig.
 - **B-39 Søgninger bladrer tilbage.** Ved én daglig søgning kan et ord have flere end 25 nye opslag. Appen henter derfor videre, til hele perioden er dækket, dog højst omkring 500 opslag pr. ord pr. runde. Fulgte profiler hentes med de 20 nyeste opslag uden at bladre.
 - **B-40 Kendte fund opdateres sammen med søgningen.** Reaktioner og slettede opslag kontrolleres under Scan nu, højst én gang i timen pr. fund. Et opslag, der slettes på Bluesky, tømmes derfor først ved en senere scanning. Søges der automatisk, sker det løbende.
@@ -73,6 +73,12 @@ Går forud for prompten og kravspecifikationen. Status efter fase 4, 26. decembe
 - **B-47 Et fund er "brugt",** når det har bogmærke, ligger i en sag eller har en status som Interessant, Til opfølgning, Under research, Artikelidé eller Publiceret. Statistikken går højst 30 dage tilbage, fordi irrelevante fund slettes derefter.
 - **B-48 Slettes en sag, bliver opslagene.** Sagens egne noter og kontakter slettes. Fund i en sag eller med en kontakt ryddes aldrig op automatisk.
 - **B-49 Der søges fra sidste scanning og frem,** dog højst 30 dage tilbage. Første gang er det 3 dage. Ellers ville opslag gå tabt, når der går lang tid mellem to scanninger.
+- **B-50 Ingen notifikationer.** Godkendt af brugeren 26. december 2026. Når brugeren selv starter søgningen, er der ikke noget at give besked om.
+- **B-51 Eksport indeholder kun brugerens eget arbejde.** Det er noter, status, datoer, emneord, sager og kontakter samt platform og link. Tekst og afsender er kun med på opslag, som brugeren selv har skrevet ind. Vilkårene for videre brug af indhold fra Bluesky er ikke læst til bunds, så det er udeladt.
+- **B-52 Excel-filen dannes i browseren uden et ekstra bibliotek.** Celler er altid tekst, tal eller datoer og aldrig formler. I CSV får celler, der ligner en formel, en apostrof foran.
+- **B-53 Sikkerhedskopien bruger navne og links i stedet for interne numre,** så den kan lægges ind i en tom database. Den har kun fund, der er arbejdet med. Bluesky-tekst er ikke med og hentes igen ved næste Scan nu.
+- **B-54 Gendannelse er én samlet transaktion.** Fejler noget, er intet ændret. "Flet" sletter aldrig, og den nyeste udgave vinder. "Erstat alt" henter først en kopi af det nuværende.
+- **B-55 Service workeren gemmer kun appens egne filer.** Fund og noter gemmes aldrig på enheden. Uden net vises en besked, og appen prøver selv igen.
 
 ## Konflikter i kravene, og hvordan de er løst
 

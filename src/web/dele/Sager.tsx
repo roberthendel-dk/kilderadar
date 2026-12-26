@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ExternalLink, FolderPlus, Link, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ExternalLink, FileSpreadsheet, FolderPlus, Link, Plus, Trash2, X } from 'lucide-react'
 import { ARKIVSTATUS, SAGSSTATUSSER, STATUSNAVN, type Forslag, type Fund, type Sag, type Sagsdetalje, type Sagsside as Side, type Sagsstatus } from '../../faelles/typer'
 import { TIMEVALG } from '../../faelles/moenstre'
 import { titel } from '../../faelles/tekst'
 import { dag, visDato, visTid } from '../../faelles/tid'
 import { Kontakter, Noter } from './Arbejde'
 import { Ikon, Maerke } from './basis'
+import { eksporter } from './Data'
 import { Vindue } from './dialoger'
 import { Afsender, Ud } from './Kort'
 import type { Sidehjaelp } from './Profil'
@@ -95,7 +96,7 @@ export function Sagsside({ id, ...x }: Hjaelp & { id: number }) {
     <h1 className="sr-only">{s.titel}</h1>
     <textarea aria-label="Sagens titel" rows={1} maxLength={200} className="-mx-2 block w-[calc(100%+16px)] resize-none rounded-xl bg-transparent px-2 py-1 text-[32px] font-bold leading-[1.15] tracking-[-0.028em] outline-none [field-sizing:content] hover:bg-felt focus:bg-kort focus:outline-[3px] focus:outline-lilla max-md:text-[28px]" value={t} onChange={e => setT(e.target.value.replace(/\n/g, ' '))} onBlur={gemTitel} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } if (e.key === 'Escape') setT(s.titel) }} />
     <div className="mt-4 flex flex-wrap items-end gap-3 text-[13px] text-dim"><label className="grid">Status<select className="ind mt-1 !w-auto" value={s.status} onChange={e => ret({ status: e.target.value as Sagsstatus })}>{SAGSSTATUSSER.map(y => <option key={y} value={y}>{STATUSNAVN[y]}</option>)}</select></label>
-      <label className="grid">Følg op<input type="date" className="ind mt-1 !w-auto" value={s.opfoelgning ?? ''} onChange={e => { const v = e.target.value || null; if (!v || /^20\d\d-/.test(v)) ret({ opfoelgning: v }) }} /></label><button className="kn text-[15px] text-ink" disabled={!d.fund.some(f => !f.slettet)} onClick={links}><Link size={17} />Kopiér alle links</button><button className="kn text-[15px] text-fejl" onClick={() => setSlet(true)}><Trash2 size={17} />Slet sagen</button></div>
+      <label className="grid">Følg op<input type="date" className="ind mt-1 !w-auto" value={s.opfoelgning ?? ''} onChange={e => { const v = e.target.value || null; if (!v || /^20\d\d-/.test(v)) ret({ opfoelgning: v }) }} /></label><button className="kn text-[15px] text-ink" disabled={!d.fund.some(f => !f.slettet)} onClick={links}><Link size={17} />Kopiér alle links</button><button className="kn text-[15px] text-ink" onClick={async () => { try { x.besked(await eksporter(x.lager, 'xlsx', true, { id, titel: s.titel })) } catch (e) { x.fejl(e) } }}><FileSpreadsheet size={17} />Excel</button><button className="kn text-[15px] text-fejl" onClick={() => setSlet(true)}><Trash2 size={17} />Slet sagen</button></div>
     <div className="mt-7 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
       <section className="kort p-5 max-md:p-[18px]"><h2>{d.fund.length === 1 ? '1 opslag' : `${d.fund.length} opslag`}</h2>{d.fund.length ? <ul className="mt-2">{d.fund.map(f => <Raekke key={f.id} f={f} {...x} handling={<Ikon t="Tag ud af sagen" onClick={() => ud(f)}><X size={17} /></Ikon>} />)}</ul> : <p className="mt-2 text-dim">Der er ingen opslag endnu. Vælg "Læg i en sag" under de tre prikker på et fund.</p>}</section>
       <div className="grid gap-3.5"><div className="kort p-5 max-md:p-[18px]"><Noter key={'n' + id} ejer={ejer} lager={x.lager} aendret={aendret} fejl={x.fejl} noter={d.noter} saet={fn => setD(y => y && { ...y, noter: fn(y.noter) })} /></div>

@@ -73,8 +73,8 @@ function indsaet(db: D1Database, o: Opslag, v: ReturnType<typeof vurder>, nu: st
 const TIME = 36e5, DAG = 864e5
 /** Reaktioner og slettede opslag. Nye fund ses efter hver time, ældre sjældnere */
 async function opdater(db: D1Database, b: Bluesky, k: Klar, nu: number) {
-  const r = await db.prepare(`SELECT id,ekstern_id,tekst,link_titel,sprog,offentliggjort,svar,reaktioner,delinger,mangler,(SELECT p.person_id FROM overvaagede_konti o JOIN person_profiler p ON p.id=o.person_profil_id WHERE o.ekstern_id=fund.afsender_id) forfatter FROM fund
-    WHERE manuel=0 AND slettet_hos_kilden IS NULL AND platform_id='bluesky' AND opdateret<?1 AND (registreret>?2 OR (opdateret<?3 AND registreret>?4) OR opdateret<?5) ORDER BY opdateret LIMIT 25`)
+  const r = await db.prepare(`SELECT id,ekstern_id,tekst,link_titel,sprog,offentliggjort,svar,reaktioner,delinger,mangler,afsender_id,(SELECT p.person_id FROM overvaagede_konti o JOIN person_profiler p ON p.id=o.person_profil_id WHERE o.ekstern_id=fund.afsender_id) forfatter FROM fund
+    WHERE manuel=0 AND slettet_hos_kilden IS NULL AND platform_id='bluesky' AND ((afsender_id IS NULL AND opdateret IS NULL) OR opdateret<?1) AND (afsender_id IS NULL OR registreret>?2 OR (opdateret<?3 AND registreret>?4) OR opdateret<?5) ORDER BY opdateret LIMIT 25`)
     .bind(iso(nu - TIME), iso(nu - DAG), iso(nu - 6 * TIME), iso(nu - 3 * DAG), iso(nu - 7 * DAG)).all<R>()
   if (!r.results.length) return
   const fundet = new Map((await b.opslag(r.results.map(x => x.ekstern_id))).map(o => [o.uri, o])), t = iso(nu)
@@ -84,6 +84,12 @@ async function opdater(db: D1Database, b: Bluesky, k: Klar, nu: number) {
       // Væk to gange i træk: tøm indholdet, men behold journalistens eget arbejde
       ? [db.prepare(`UPDATE fund SET tekst=NULL,overskrift=NULL,soegetekst='',afsender_navn=NULL,afsender_handle=NULL,afsender_id=NULL,afsender_url=NULL,billede_url=NULL,link_titel=NULL,link_url=NULL,traad_url=NULL,score=NULL,score_forklaring=NULL,hoej_aktivitet=0,slettet_hos_kilden=?2 WHERE id=?1`).bind(x.id, t), db.prepare('DELETE FROM aktivitet WHERE fund_id=?').bind(x.id)]
       : [db.prepare('UPDATE fund SET mangler=1,opdateret=?2 WHERE id=?1').bind(x.id, t)]
+    // Lagt ind fra en sikkerhedskopi, hvor teksten ikke er med
+    if (!x.afsender_id) return [
+      db.prepare(`UPDATE fund SET afsender_id=?2,afsender_navn=?3,afsender_handle=?4,afsender_url=?5,tekst=?6,soegetekst=?7,billede_url=?8,sprog=?9,link_titel=?10,link_url=?11,traad_url=?12,svar=?13,reaktioner=?14,delinger=?15,mangler=0,opdateret=?16 WHERE id=?1`)
+        .bind(x.id, o.did, o.navn, o.handle, o.afsenderUrl, o.tekst, soegetekst(o), o.billede, o.sprog?.join(',') ?? null, o.linkTitel, o.linkUrl, o.traadUrl, o.svar, o.reaktioner, o.delinger, t),
+      ...skrivVurdering(db, x.id, vurder(k, { tekst: vurdertekst(o.tekst, o.linkTitel), tid: o.tid, svar: o.svar, reaktioner: o.reaktioner, delinger: o.delinger, manuel: false, sprog: o.sprog, forfatter: null }, new Date(nu))),
+    ]
     if (o.svar === x.svar && o.reaktioner === x.reaktioner && o.delinger === x.delinger && !x.mangler) return [db.prepare('UPDATE fund SET opdateret=?2 WHERE id=?1').bind(x.id, t)]
     const v = vurder(k, { tekst: vurdertekst(x.tekst, x.link_titel), tid: x.offentliggjort, svar: o.svar, reaktioner: o.reaktioner, delinger: o.delinger, manuel: false, sprog: x.sprog?.split(',') ?? null, forfatter: x.forfatter }, new Date(nu))
     return [
@@ -100,7 +106,7 @@ export async function omregnTrin(db: D1Database, nu = Date.now()): Promise<numbe
   if (!opg) return 0
   const foer = opg.seneste_id ? Number(opg.seneste_id) : Number.MAX_SAFE_INTEGER
   const k = await klar(db, (await hentValg(db, ['regelversion'])).regelversion)
-  const r = await db.prepare(`SELECT id,tekst,overskrift,link_titel,sprog,offentliggjort,svar,reaktioner,delinger,manuel,(SELECT p.person_id FROM overvaagede_konti o JOIN person_profiler p ON p.id=o.person_profil_id WHERE o.ekstern_id=fund.afsender_id) forfatter FROM fund WHERE id<? AND slettet_hos_kilden IS NULL AND registreret>? ORDER BY id DESC LIMIT ${OMREGN}`).bind(foer, iso(nu - 90 * DAG)).all<R>()
+  const r = await db.prepare(`SELECT id,tekst,overskrift,link_titel,sprog,offentliggjort,svar,reaktioner,delinger,manuel,(SELECT p.person_id FROM overvaagede_konti o JOIN person_profiler p ON p.id=o.person_profil_id WHERE o.ekstern_id=fund.afsender_id) forfatter FROM fund WHERE id<? AND slettet_hos_kilden IS NULL AND (manuel=1 OR afsender_id IS NOT NULL) AND registreret>? ORDER BY id DESC LIMIT ${OMREGN}`).bind(foer, iso(nu - 90 * DAG)).all<R>()
   const st: D1PreparedStatement[] = []
   for (const x of r.results) {
     const v = vurder(k, { tekst: vurdertekst(x.tekst, x.link_titel, x.overskrift), tid: x.offentliggjort, svar: x.svar, reaktioner: x.reaktioner, delinger: x.delinger, manuel: !!x.manuel, sprog: x.sprog?.split(',') ?? null, forfatter: x.forfatter }, new Date(nu))

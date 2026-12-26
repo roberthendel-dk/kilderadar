@@ -33,4 +33,4 @@ Køen `scanningskoe` har fire slags opgaver: `ord` (søgning), `konto` (fulgt pr
 
 ## Backup
 
-JSON-filen indeholder alle journalistens tabeller, søgeprofiler, scoreregler, platforme, manuelle kilder og indstillinger samt adresse og ID på de fund, der har noter, tags, bogmærke eller sag. Sessioner, push-abonnementer, kø, log og hemmeligheder er aldrig med.
+JSON-filen indeholder alle journalistens tabeller, søgeprofiler, scoreregler, platforme, manuelle kilder og indstillinger samt adresse og ID på de fund, der er arbejdet med. Opslag, brugeren selv har skrevet ind, er med i fuld længde. Sessioner, kø, log og hemmeligheder er aldrig med. Tabellen `gendan_data` (migrering 8) er kun i brug, mens en kopi lægges ind. `push_abonnementer` bruges ikke.

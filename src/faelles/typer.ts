@@ -49,11 +49,18 @@ export interface Overblik {
   platforme: string[]; harManuel: boolean; harAktivitet: boolean; harRelevans: boolean
   profiler: Profil[]; emner: { ord: string; antal: number }[]; scan: { satOp: boolean; seneste: string | null; fejl: string | null; paaPause: boolean }; kommende: { id: number; titel: string; dato: string; sag?: boolean }[]
   forslag: number; sager: number; /** Hele dage med målinger. Under 14 er det for tidligt at tale om en stigning */ maaledage: number; stigninger: Stigning[]
+  /** Dage siden seneste sikkerhedskopi, eller siden appen blev taget i brug */ kopiDage: number
 }
 export interface Aendring { status?: Status; gemt?: boolean; opfoelgning?: string | null }
 export interface Foer { id: number; status: Status; gemt: boolean; opfoelgning: string | null }
 export interface NytFund { url: string; tekst?: string; overskrift?: string; afsender?: string; forum?: string; offentliggjort?: string }
 export interface Indstillinger { navn: string }
+export interface Eksport {
+  fund: { id: number; platform: string; url: string; registreret: string; offentliggjort: string | null; overskrift: string | null; tekst: string | null; afsender: string | null; forum: string | null; status: Status; gemt: boolean; opfoelgning: string | null; relevans: number | null; tags: string[]; profiler: string[]; sager: number[] }[]
+  noter: { fund: number | null; sag: number | null; tekst: string; oprettet: string }[]
+  sager: { id: number; titel: string; status: Status; opfoelgning: string | null; oprettet: string }[]
+  kontakter: { fund: number | null; sag: number | null; navn: string; rolle: string | null; telefon: string | null; mail: string | null }[]
+}
 
 export type OrdMatch = 'helt_ord' | 'starter_med' | 'frase'
 export interface Ord { ord: string; match: OrdMatch; rolle: 'mindst_et' | 'ogsaa' | 'stoette' | 'ikke'; flertydigt?: boolean; undtagelser?: string[] }

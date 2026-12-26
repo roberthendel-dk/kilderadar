@@ -35,6 +35,10 @@ tests/  docs/  mockups/
 
 **Scan nu** gør alle søgninger forfaldne med det samme og kan bruges hvert 5. minut. Browseren viser fremdriften.
 
+## Eksport og sikkerhedskopi
+
+Databasen samler svaret som JSON, og Workeren sender det videre uden at læse det. Regneark dannes i browseren (`src/faelles/eksport.ts`). En kopi kontrolleres i browseren (`src/faelles/kopi.ts`), deles i bidder under 2 MB og lægges ind med SQL i én transaktion (`src/worker/kopi.ts`). Det sparer regnetid i Workeren.
+
 ## Mulige historier
 
 `src/faelles/moenstre.ts` indeholder reglerne og bruges af både Worker og demo. Når scanningen er færdig, sættes `moenstre_venter`, og næste ledige Cron-trin finder grupper af sted og emne med SQL, frasorterer kopier og gemmer forslag. Efter **Scan nu** og **Gem et opslag** beder browseren om det med det samme.
@@ -62,7 +66,7 @@ Browseren sender adgangsnøglen én gang. Workeren sammenligner hash, opretter e
 
 ## Hemmeligheder
 
-`ADGANGSNOEGLE_HASH`, `BLUESKY_BRUGER`, `BLUESKY_APP_ADGANGSKODE` og `VAPID_PRIVAT`. De oprettes i Cloudflares brugerflade. `VAPID_PRIVAT` bruges først i fase 5.
+`ADGANGSNOEGLE_HASH`, `BLUESKY_BRUGER` og `BLUESKY_APP_ADGANGSKODE`. De oprettes i Cloudflares brugerflade.
 
 ## Udgivelse
 

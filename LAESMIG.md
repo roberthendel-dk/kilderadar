@@ -1,6 +1,6 @@
 # Kilderadar
 
-Personligt researchværktøj til lokaljournalistik. **Version 0.4.1: fase 4 af 6.**
+Personligt researchværktøj til lokaljournalistik. **Version 0.5: fase 5 af 6.**
 
 Du kan gemme opslag fra alle platforme, læse, sortere, søge, skrive noter, sætte emneord og opfølgningsdatoer og arkivere. Du har en manuel runde på tværs af platforme og en liste over politikere og andre personer. Appen søger på Bluesky, når du trykker **Scan nu**.
 
@@ -38,6 +38,22 @@ Skriv aldrig koden i en chat, en mail eller her på GitHub. Brug ikke din almind
 - **Sager** samler opslag, noter, kontakter og en opfølgningsdato om den samme historie. Vælg **Læg i en sag** under de tre prikker på et fund, eller markér flere fund og vælg **Saml i sag**.
 - **Mulige historier** ligger øverst under **Sager**. Appen foreslår en historie, når mindst tre uafhængige afsendere nævner samme sted og emne inden for tre døgn. Grænserne kan ændres samme sted. Appen ved ikke, om oplysningerne er rigtige.
 - **Statistik** viser, hvor mange af fundene fra Bluesky du har brugt, og hvilke søgeord der giver noget.
+
+## Eksport og sikkerhedskopi
+
+Begge ligger under **Indstillinger**.
+
+- **Eksport** giver dig noter, sager og kontakter med links til opslagene i Excel, CSV eller JSON. På en sags side kan du hente kun den sag som Excel.
+- **Hent sikkerhedskopi** giver én fil med alt dit arbejde. Den er ikke krypteret, så gem den et sikkert sted. Appen minder dig om det efter 30 dage.
+- **Læg en kopi ind:** **Flet ind** lægger det til, der mangler. **Erstat alt** sletter det nuværende først, men giver dig en kopi af det inden.
+
+## Læg appen på iPhone
+
+1. Åbn Kilderadar i Safari.
+2. Tryk på **Del**, og vælg **Føj til hjemmeskærm**.
+3. Åbn appen fra hjemmeskærmen, og log ind én gang til. Appen deler ikke login med Safari.
+
+På Mac og pc kan du i Chrome trykke **Installer** under **Indstillinger**.
 
 ## Slet et fund
 
@@ -77,7 +93,7 @@ Mister du nøglen, laver du en ny på samme måde. Dine data bliver liggende.
 - **Demoen** ligger kun i din browser og blandes aldrig med dine egne fund.
 - **Nye fund** tæller det, appen selv har fundet siden dit forrige besøg. Dine egne opslag tæller ikke med. Et besøg slutter efter 30 minutter uden aktivitet.
 - **Fortrolige kilder** hører ikke hjemme her. Noterne er ikke krypteret i databasen.
-- **Backup** kommer i fase 5. Indtil da gemmer Cloudflare D1 tidligere versioner af databasen i 7 dage på gratisplanen.
+- **Glemte du at tage en kopi,** gemmer Cloudflare D1 tidligere versioner af databasen i 7 dage på gratisplanen.
 
 Tryk `?` i appen for at se tastaturgenvejene.
 

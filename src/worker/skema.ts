@@ -107,6 +107,9 @@ export const MIGRERINGER: string[][] = [[
   // Version 0.4.1: der søges kun, når brugeren trykker Scan nu
   `INSERT OR REPLACE INTO indstillinger VALUES('scan_plan','aldrig')`,
   `UPDATE scanningskoe SET naeste='9999-12-31T00:00:00.000Z',til=NULL,top=NULL,sider=0 WHERE opgave IN('ord','konto')`,
+], [
+  // Fase 5: mellemlager, mens en sikkerhedskopi lægges ind
+  `CREATE TABLE gendan_data(k TEXT NOT NULL,v TEXT NOT NULL)`,
 ]]
 
 let klar: Promise<void> | null = null

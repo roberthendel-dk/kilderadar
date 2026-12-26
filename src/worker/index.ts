@@ -4,6 +4,7 @@ import * as F from './fund'
 import * as K from './kilder'
 import * as P from './profiler'
 import * as S from './sager'
+import * as B from './kopi'
 import { koer, omregnTrin, regelaendring } from './scan'
 import { sikrSkema } from './skema'
 import { bogfoer, taelDb, type Forbrug } from './taeldb'
@@ -96,6 +97,14 @@ async function rute(r: Request, env: Env, f: Forbrug): Promise<Response> {
   if (er('PUT', 'kontakter', '#')) return svar(await S.retKontakt(db, +sti[1], await krop(r)))
   if (er('DELETE', 'kontakter', '#')) { await S.sletKontakt(db, +sti[1]); return svar({ ok: true }) }
   if (er('GET', 'statistik')) return svar(await S.hentStatistik(db, Number(u.searchParams.get('dage'))))
+  const raa = (t: string) => new Response(t, { headers: { ...HOVEDER, 'Content-Type': 'application/json; charset=utf-8' } })
+  if (er('GET', 'kopi')) return raa(await B.hentKopi(db))
+  if (er('POST', 'kopi', 'taget')) { await B.kopiTaget(db); return svar({ ok: true }) }
+  if (er('POST', 'kopi', 'flet') || er('POST', 'kopi', 'erstat')) {
+    const t = await r.text(); if (t.length > 20_000_000) throw new Brugerfejl('Kopien er for stor.', 'for_stort', 413)
+    return svar(await B.gendan(db, sti[1], t))
+  }
+  if (er('GET', 'eksport')) return raa(await B.hentEksport(db, u.searchParams.get('alt') === '1'))
   if (er('GET', 'indstillinger')) return svar({ navn: (await db.prepare(`SELECT vaerdi FROM indstillinger WHERE noegle='navn'`).first<string>('vaerdi')) ?? 'Robert' })
   if (er('PUT', 'indstillinger')) {
     const n = String((await krop(r)).navn ?? '').trim().slice(0, 60)

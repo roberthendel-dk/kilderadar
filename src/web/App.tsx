@@ -22,25 +22,35 @@ import { Integrationsskaerm, status } from './dele/Integrationer'
 import { Relevansskaerm } from './dele/Relevans'
 import { SagValg, Sagsside, Sagsskaerm } from './dele/Sager'
 import { Statistikskaerm } from './dele/Statistik'
+import { tagKopi } from './dele/Data'
 import { visTid } from '../faelles/tid'
 
 const husk = { hent: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, saet: (k: string, v: string | null) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} } }
 
 export function Rod() {
-  const [lager, setLager] = useState<Lager | null>(null), [t, setT] = useState<'henter' | 'ude' | 'ikke_sat_op'>('henter'), [fejl, setFejl] = useState('')
+  const [lager, setLager] = useState<Lager | null>(null), [t, setT] = useState<'henter' | 'ude' | 'ikke_sat_op' | 'net'>('henter'), [fejl, setFejl] = useState('')
   const demo = async () => { husk.saet('kr-demo', '1'); setLager(await startDemo()) }
-  const session = async () => {
-    setT('henter'); setFejl('')
+  const session = async (stille = false) => {
+    if (!stille) setT('henter')
+    setFejl('')
     try { const s = await kald<{ tilstand: 'inde' | 'ude' | 'ikke_sat_op' }>('GET', 'session'); if (s.tilstand === 'inde') setLager(apiLager); else setT(s.tilstand) }
-    catch (e) { setFejl((e as Error).message); setT('ude') }
+    catch (e) { if (e instanceof Brugerfejl && e.kode === 'net') setT('net'); else { setFejl((e as Error).message); setT('ude') } }
   }
   useEffect(() => {
     vedLogud.kald = () => { setLager(l => (l?.demo ? l : null)); setT('ude'); setFejl('Du er blevet logget ud. Log ind igen.') }
     if (__KUN_DEMO__ || husk.hent('kr-demo') === '1') demo(); else session()
   }, [])
+  useEffect(() => {
+    if (t !== 'net') return
+    // Lige når nettet kommer, kan det første forsøg slå fejl. Derfor flere stille forsøg
+    const igen = () => { if (navigator.onLine && !document.hidden) session(true) }, u = setInterval(igen, 5000)
+    addEventListener('online', igen); document.addEventListener('visibilitychange', igen)
+    return () => { clearInterval(u); removeEventListener('online', igen); document.removeEventListener('visibilitychange', igen) }
+  }, [t])
   const slutDemo = async () => { await sletDemo(); husk.saet('kr-demo', null); setLager(null); if (__KUN_DEMO__) demo(); else session() }
   if (lager) return <Tooltip.Provider delayDuration={350}><App key={lager.demo ? 'demo' : 'server'} lager={lager} startDemo={demo} slutDemo={slutDemo} logUd={async alle => { await kald('POST', 'logud', { alle }).catch(() => {}); setLager(null); setT('ude'); setFejl('') }} /></Tooltip.Provider>
   if (t === 'henter') return <div className="min-h-dvh bg-nat" role="status" aria-label="Åbner Kilderadar" />
+  if (t === 'net') return <main className="nat grid min-h-dvh place-items-center bg-nat p-5 text-white"><div className="w-full max-w-[400px]"><Logo /><h1 className="mt-9">Ingen forbindelse</h1><p className="mt-3 text-[#C9CADC]">Kilderadar kan ikke nå serveren. Dine fund og noter ligger der stadig. Appen prøver igen, når du er på nettet.</p><button className="kn mt-5 w-full !bg-lime !text-nat" onClick={() => session()}>Prøv igen</button></div></main>
   return <Login satOp={t === 'ude'} inde={() => setLager(apiLager)} demo={demo} fejl0={fejl} />
 }
 
@@ -70,7 +80,7 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
   const [ks, setKs] = useState<Kildeside | null>(null), [forum, setForum] = useState<string>()
   const [aktiv, setAktiv] = useState<number | null>(null), [valgte, setValgte] = useState<Set<number> | null>(null), [b, setB] = useState<Besked | null>(null)
   const [tema, setTemaR] = useState<Tema>(() => (husk.hent('kr-tema') as Tema) || 'system'), [side, setSide] = useState(() => husk.hent('kr-side') !== '0')
-  const [scanner, setScanner] = useState<{ faerdig: number; ialt: number } | null>(null), [slet, setSlet] = useState<number[] | null>(null), [faerre, setFaerre] = useState<Fund | null>(null), [vist, setVist] = useState(0), [sagvalg, setSagvalg] = useState<number[] | null>(null), [ver, setVer] = useState(0)
+  const [scanner, setScanner] = useState<{ faerdig: number; ialt: number } | null>(null), [slet, setSlet] = useState<number[] | null>(null), [faerre, setFaerre] = useState<Fund | null>(null), [vist, setVist] = useState(0), [sagvalg, setSagvalg] = useState<number[] | null>(null), [ver, setVer] = useState(0), [kopiSenere, setKopiSenere] = useState(() => Number(husk.hent('kr-kopi-senere')) > Date.now())
   const soegefelt = useRef<HTMLInputElement>(null), tur = useRef(0), bt = useRef(0)
 
   const profilId = Number(sti.match(/^\/profil\/(\d+)$/)?.[1]) || undefined, profil = o?.profiler.find(p => p.id === profilId)
@@ -219,7 +229,7 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
     <h2 className="px-2.5 pb-1 pt-3.5 !text-[13px] !font-medium !tracking-normal text-[#A3A4BE]">Administration</h2>
     <P s="/statistik" ikon={<ChartColumn size={18} />} t="Statistik" /><P s="/integrationer" ikon={<Plug size={18} />} t="Integrationer" /><P s="/relevans" ikon={<SlidersHorizontal size={18} />} t="Relevans" /><P s="/indstillinger" ikon={<Settings size={18} />} t="Indstillinger" />
   </>
-  const drift = <div className="mt-auto px-2.5 pt-5 text-[13px] text-[#A3A4BE]"><strong className="block text-[17px] font-semibold text-white">0,00 kr.</strong>Kører på gratisplaner<div className="mt-3 border-t border-[#33334F] pt-3">{navn}<br />Udviklet af RH · version 0.4.1</div></div>
+  const drift = <div className="mt-auto px-2.5 pt-5 text-[13px] text-[#A3A4BE]"><strong className="block text-[17px] font-semibold text-white">0,00 kr.</strong>Kører på gratisplaner<div className="mt-3 border-t border-[#33334F] pt-3">{navn}<br />Udviklet af RH · version 0.5</div></div>
 
   const tal: [string, string, number | undefined, string, ReactNode, string][] = [
     ['/nye', 'Nye fund', o?.nye, 'siden sidste besøg', <Inbox size={18} key="a" />, 'bg-lime text-nat'], ['/doegn', 'Seneste døgn', o?.doegn, 'fund på 24 timer', <Clock size={18} key="b" />, 'bg-kort border-kant'],
@@ -244,7 +254,7 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
             <button className="kn kn-p flex-none max-md:!w-11 max-md:!px-0" onClick={() => setVindue('nyt')} aria-label="Gem et opslag"><Plus size={18} /><span className="max-md:hidden">Gem et opslag</span></button>
           </div>
 
-          {(sti === '/kilder' || sti === '/personer') && !soeg ? (ks ? sti === '/kilder' ? <Kildeskaerm side={ks} r={r} v={v} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <Personskaerm side={ks} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <p role="status" className="text-dim">Henter …</p>) : soegeprofil && !soeg ? <Profilskaerm key={soegeprofil} id={soegeprofil === 'ny' ? null : +soegeprofil} {...hj} /> : sti === '/integrationer' && !soeg ? <Integrationsskaerm scan={scan} scanner={scanner} {...hj} /> : sagsid && !soeg ? <Sagsside key={sagsid} id={sagsid} {...sh} /> : sti === '/sager' && !soeg ? <Sagsskaerm {...sh} /> : sti === '/statistik' && !soeg ? <Statistikskaerm {...hj} /> : sti === '/relevans' && !soeg ? <Relevansskaerm {...hj} /> : opsaetning && !soeg ? <Opsaetning key={navn} lager={lager} navn={navn} setNavn={setNavn} tema={tema} setTema={setTemaR} fejl={fejl} besked={besked} logUd={logUd} startDemo={startDemo} slutDemo={slutDemo} kunDemo={__KUN_DEMO__} /> : <>
+          {(sti === '/kilder' || sti === '/personer') && !soeg ? (ks ? sti === '/kilder' ? <Kildeskaerm side={ks} r={r} v={v} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <Personskaerm side={ks} lager={lager} hentK={hentK} fejl={fejl} besked={besked} /> : <p role="status" className="text-dim">Henter …</p>) : soegeprofil && !soeg ? <Profilskaerm key={soegeprofil} id={soegeprofil === 'ny' ? null : +soegeprofil} {...hj} /> : sti === '/integrationer' && !soeg ? <Integrationsskaerm scan={scan} scanner={scanner} {...hj} /> : sagsid && !soeg ? <Sagsside key={sagsid} id={sagsid} {...sh} /> : sti === '/sager' && !soeg ? <Sagsskaerm {...sh} /> : sti === '/statistik' && !soeg ? <Statistikskaerm {...hj} /> : sti === '/relevans' && !soeg ? <Relevansskaerm {...hj} /> : opsaetning && !soeg ? <Opsaetning key={navn} lager={lager} navn={navn} setNavn={setNavn} tema={tema} setTema={setTemaR} fejl={fejl} besked={besked} logUd={logUd} startDemo={startDemo} slutDemo={slutDemo} kunDemo={__KUN_DEMO__} opdater={opdater} /> : <>
             {visning === 'alle' ? <>
               <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3"><div><h1>{hilsen()}{navn && `, ${navn}`} 👋</h1><p className="mt-1.5 text-dim">Her er de seneste fund fra dit dækningsområde.</p></div>
                 {o?.scan.satOp && <div className="flex items-center gap-3.5 max-md:w-full max-md:justify-between"><span className="text-[13px] leading-snug text-dim">{o.scan.paaPause ? 'Scanningen er på pause' : <>Seneste scanning<br />{o.scan.seneste ? visTid(o.scan.seneste) : 'ikke endnu'}</>}</span><button className="kn kn-p" disabled={!!scanner || o.scan.paaPause} onClick={scan}><RefreshCw size={17} className={scanner ? 'animate-spin' : ''} />{scanner ? `${scanner.faerdig} af ${scanner.ialt}` : 'Scan nu'}</button></div>}</div>
@@ -256,6 +266,7 @@ function App({ lager, startDemo, slutDemo, logUd }: { lager: Lager; startDemo():
               <h1 className="flex items-center gap-3">{visning === 'profil' && profil && <span className="prik !size-3.5" style={{ background: profil.farve }} />}{soeg ? `Søgning: ${soeg}` : profilId ? (profil?.navn ?? 'Søgeprofil') : SIDER[sti]?.[1] ?? 'Overblik'}{profil && !soeg && <button className="kn ml-auto !text-[15px] !tracking-normal" onClick={() => til('/soegeprofil/' + profil.id)}><Pencil size={16} />Ret profil</button>}</h1></div>}
 
             {forside && !!o?.forslag && <button className="kort mb-4 flex w-full items-center gap-3 px-5 py-3.5 transition-colors hover:border-lilla" onClick={() => til('/sager')}><FolderOpen size={20} className="flex-none text-lillatxt" aria-hidden /><span className="flex-1"><b className="font-semibold">{o.forslag === 1 ? '1 mulig historie' : `${o.forslag} mulige historier`}</b><span className="block text-[14px] text-dim">Flere uafhængige afsendere skriver om det samme.</span></span><span className="font-semibold text-lillatxt">Se</span></button>}
+            {forside && !lager.demo && !!o && o.kopiDage >= 30 && !kopiSenere && <div className="kort mb-4 flex flex-wrap items-center gap-3 px-5 py-3.5"><span className="min-w-[200px] flex-1"><b className="font-semibold">Tid til en sikkerhedskopi</b><span className="block text-[14px] text-dim">Det er {o.kopiDage} dage siden sidst.</span></span><button className="kn kn-p" onClick={async () => { try { if (await tagKopi(lager)) besked('Sikkerhedskopien er hentet'); hentO() } catch (e) { fejl(e) } }}>Hent kopi</button><button className="kn" onClick={() => { husk.saet('kr-kopi-senere', String(Date.now() + 7 * 864e5)); setKopiSenere(true) }}>Om en uge</button></div>}
             {rundekort && <div className="mb-4 xl:hidden"><Rundekort r={r} v={v} til={() => til('/kilder')} /></div>}
             <div className={kolonne && side ? 'grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]' : ''}>
               <div className="min-w-0 max-w-[900px]">

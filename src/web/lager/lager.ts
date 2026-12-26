@@ -1,5 +1,5 @@
 import type { Graenser } from '../../faelles/moenstre'
-import type { Ejer, Kontakt, KontaktInd, Sagsdetalje, Sagsside, Sagsstatus, Statistik, Aendring, Detalje, Foer, Indstillinger, Integration, KildeInd, Kildeside, Note, Person, PersonInd, PlatformInd, Proeve, ProfilFuld, ProfilInd, Relevans, Resultat, NytFund, Overblik, Side, Spoergsmaal, Trin } from '../../faelles/typer'
+import type { Eksport, Ejer, Kontakt, KontaktInd, Sagsdetalje, Sagsside, Sagsstatus, Statistik, Aendring, Detalje, Foer, Indstillinger, Integration, KildeInd, Kildeside, Note, Person, PersonInd, PlatformInd, Proeve, ProfilFuld, ProfilInd, Relevans, Resultat, NytFund, Overblik, Side, Spoergsmaal, Trin } from '../../faelles/typer'
 
 /** Alt, hvad brugerfladen må gøre med data. Findes i to udgaver: serveren og demoen. */
 export interface Lager {
@@ -61,6 +61,11 @@ export interface Lager {
   retKontakt(id: number, k: KontaktInd): Promise<Kontakt>
   sletKontakt(id: number): Promise<void>
   statistik(dage: number): Promise<Statistik>
+  /** alt=false giver kun fund, der er arbejdet med */
+  eksport(alt: boolean): Promise<Eksport>
+  kopi(): Promise<string>
+  kopiTaget(): Promise<void>
+  laegKopiInd(maade: 'flet' | 'erstat', data: string): Promise<Record<string, number>>
   indstillinger(): Promise<Indstillinger>
   gemIndstillinger(i: Indstillinger): Promise<Indstillinger>
 }

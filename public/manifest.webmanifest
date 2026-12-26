@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Kilderadar",
+  "short_name": "Kilderadar",
+  "description": "Personligt researchværktøj til lokale historier",
+  "lang": "da",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#19192E",
+  "theme_color": "#19192E",
+  "icons": [
+    { "src": "/ikoner/ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/ikoner/ikon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/ikoner/maske-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

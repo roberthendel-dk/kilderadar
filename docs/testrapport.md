@@ -1,5 +1,25 @@
 # Testrapport
 
+## Fase 5, 26. december 2026
+
+| Nr. | Test | Resultat |
+|---|---|---|
+| 23 | CSV, JSON og Excel med æøå og celler, der starter med `=` | Bestået. Excel-filen er åbnet med openpyxl og LibreOffice, ikke med Excel |
+| 24 | Kopi, flet, erstat og afvisning af ødelagt fil | Bestået |
+| – | En tømt database bliver som før efter gendannelse | Bestået |
+| – | Kopien har hverken hemmeligheder eller tekst fra Bluesky | Bestået |
+| – | Et farligt link i en ændret kopi kommer ikke ind | Bestået |
+| – | Teksten hentes igen fra Bluesky | Bestået mod efterligning |
+| – | Kopi med 3.000 noter | Bestået i Cloudflares lokale miljø |
+| – | Kan installeres, åbner uden net og kommer selv tilbage | Bestået i Chromium |
+| – | Fund og noter gemmes ikke på enheden | Bestået |
+| 26 | Notifikationer | Udgår (B-50) |
+| – | Installation og filer på en rigtig iPhone | **Ikke gennemført** |
+| 19 | CPU-tid på Cloudflare | **Ikke gennemført** |
+| – | Safari, Firefox og skærmlæser | **Ikke gennemført** |
+
+191 automatiske tests. Browsertest for fase 1 til 5 er kørt uden fejl.
+
 ## Version 0.4.1, 26. december 2026
 
 Der søges kun med Scan nu (B-38, B-40 og B-49). 173 automatiske tests og browsertest af fase 3 og 4 er bestået. Det er testet, at Cron ikke kalder Bluesky i fem døgn uden klik, at en afbrudt scanning gøres færdig, og at en søgning efter en pause henter alt siden sidst. Afprøvet mod en efterligning af Bluesky.
